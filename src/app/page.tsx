@@ -49,6 +49,7 @@ export default async function Home() {
           <Button asChild variant="outline">
             <Link href="/dtc">Look up a code</Link>
           </Button>
+          <Button asChild variant="outline"><Link href="/roadside">Roadside check</Link></Button>
         </div>
       </section>
 

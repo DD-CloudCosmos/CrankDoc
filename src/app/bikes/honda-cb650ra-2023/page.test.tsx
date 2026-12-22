@@ -5,6 +5,7 @@ import Page from './page'
 it('shows the 2023 European ABS model and verified searchable sections', () => {
   render(<Page />)
   expect(screen.getByRole('heading', { name: 'Honda CB650RA' })).toBeInTheDocument()
+  expect(screen.getByRole('link', {name:'Workshop card'})).toHaveAttribute('href','/workshop/honda-cb650ra-2023')
   expect(screen.getByAltText(/2023 Honda CB650RA reference illustration/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Honda 2023 owner’s manual' })).toHaveAttribute('href', 'https://www.hondamotopub.com/om/HMEE/CB650R/2023')
   expect(screen.queryByRole('tab', { name: 'Wiring' })).not.toBeInTheDocument()

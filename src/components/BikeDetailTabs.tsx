@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { workshopCardForBike } from '@/lib/workshopCards'
 import { cb1000rFluids, cb1000rSpecSections, cb1000rScheduleNotes, supportsBrakeLesson } from '@/lib/cb1000r'
 import { cb650rFluids, cb650rSpecSections, cb650rScheduleNotes, supportsCB650RReference } from '@/lib/cb650r'
 import { BikeFluids } from '@/components/BikeFluids'
@@ -128,6 +129,7 @@ export function BikeDetailTabs({
   serviceIntervals,
   recalls = [],
 }: BikeDetailTabsProps) {
+  const workshopCard = workshopCardForBike(motorcycle)
   const wiringDocs = getWiringDocs(documents)
   const fluidItems = getFluidItems(motorcycle, serviceIntervals)
   const deduplicatedRecalls = getDeduplicatedRecalls(recalls)
@@ -147,6 +149,7 @@ export function BikeDetailTabs({
 
   return (
     <>
+      {workshopCard && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card"><p className="text-sm text-muted-foreground">Most-used service figures, with their model and source.</p><Button asChild variant="outline"><Link href={`/workshop/${workshopCard.slug}`}>Workshop card</Link></Button></div>}
       {/* Tab bar: segmented-control look, real tab semantics */}
       {showTabBar && (
         <div className="-mx-4 mb-4 overflow-x-auto px-4 md:mx-0 md:px-0">

@@ -30,6 +30,7 @@ const tabItems = [
 
 /** Items behind the mobile "More" tab. */
 const moreItems = [
+  { name: "Roadside check", href: "/roadside", icon: AlertTriangle },
   { name: "Glossary", href: "/glossary", icon: BookOpen },
   { name: "Recalls", href: "/recalls", icon: AlertTriangle },
   { name: "VIN Decoder", href: "/vin", icon: ScanLine },

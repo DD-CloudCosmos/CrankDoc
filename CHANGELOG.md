@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- Conservative roadside check: prioritises emergency help/recovery; never certifies roadworthiness.
+- Printable workshop cards, initially limited to source-backed 2008 CB1000R/RA and European 2023 CB650RA references.
+- Persistent device-local diagnostic job cards, compatible general-guide fallback, symptom-first search and virtual Honda electrical faults (#34).
 - Apple-style landing page with a live product window built from a real diagnostic guide (#28)
 - First-visit onboarding and "My Garage" (bikes + experience level, stored on the device) (#28)
 - Garage shortcuts in Diagnose; guides and steps above your experience level are flagged (#28)

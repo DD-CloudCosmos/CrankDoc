@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import { DiagnoseStepIndicator } from '@/components/DiagnoseStepIndicator'
 import { DiagnoseBikeSelector } from '@/components/DiagnoseBikeSelector'
@@ -128,6 +129,7 @@ export default async function DiagnosePage({ searchParams }: PageProps) {
     <PageContainer narrow>
       <DiagnoseStepIndicator currentStep={1} />
       <PageHeader title="Diagnose" subtitle="Pick a bike, choose the symptom, and follow the steps." className="mb-5" />
+      <p className="mb-4 text-sm text-muted-foreground">Stranded or concerned about safety? <Link href="/roadside" className="font-medium text-link underline">Roadside check</Link>.</p>
       <DiagnoseBikeSelector motorcycles={motorcycles} treeCounts={treeCounts} initialSymptom={symptom} />
     </PageContainer>
   )
