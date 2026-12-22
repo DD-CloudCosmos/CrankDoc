@@ -25,3 +25,12 @@ describe('Honda brake-light circuit', () => {
     expect(brakeState({ ignition: true, front: true, rear: false }).activeWires).not.toContain('rear-out')
   })
 })
+
+// Educational virtual faults: open supply or return always prevents illumination.
+it('models open supply, open return and each stuck switch independently', () => {
+  expect(brakeState({ignition:true,front:true,rear:true,fault:'branch-fuse-open'}).lampOn).toBe(false)
+  expect(brakeState({ignition:true,front:true,rear:true,fault:'lamp-return-open'}).activeWires).toEqual([])
+  expect(brakeState({ignition:true,front:true,rear:false,fault:'front-switch-open'}).lampOn).toBe(false)
+  expect(brakeState({ignition:true,front:false,rear:true,fault:'front-switch-open'}).lampOn).toBe(true)
+  expect(brakeState({ignition:true,front:true,rear:false,fault:'rear-switch-open'}).lampOn).toBe(true)
+})

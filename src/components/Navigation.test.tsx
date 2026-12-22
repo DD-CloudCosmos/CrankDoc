@@ -43,12 +43,15 @@ describe('Navigation', () => {
     expect(screen.getByRole('link', { name: 'CrankDoc home' })).toHaveAttribute('href', '/')
   })
 
-  it('renders desktop links including VIN', () => {
+  it('renders primary desktop links and secondary tools behind More', () => {
     render(<Navigation />)
     const nav = getDesktopNav()
-    for (const name of ['Diagnose', 'Bikes', 'Codes', 'Glossary', 'Recalls', 'VIN']) {
+    for (const name of ['Diagnose', 'Bikes', 'Codes']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     }
+    expect(within(nav).queryByRole('link', {name:'Glossary'})).not.toBeInTheDocument()
+    fireEvent.click(within(nav).getByRole('button', {name:'More tools'}))
+    expect(within(nav).getByRole('link', {name:'VIN Decoder'})).toHaveAttribute('href','/vin')
   })
 
   it('renders four tabs plus More in the mobile tab bar', () => {

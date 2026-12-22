@@ -1,4 +1,12 @@
-export type BrakeControls = { ignition: boolean; front: boolean; rear: boolean }
+export type BrakeFault = 'none' | 'branch-fuse-open' | 'front-switch-open' | 'rear-switch-open' | 'lamp-return-open'
+export type BrakeControls = { ignition: boolean; front: boolean; rear: boolean; fault?: BrakeFault }
+export const BRAKE_FAULTS: { id: BrakeFault; label: string; explanation: string }[] = [
+  { id: 'none', label: 'No fault', explanation: 'Both switch branches, the modelled supply and return are intact.' },
+  { id: 'front-switch-open', label: 'Front switch stuck open', explanation: 'The front branch cannot close; the rear branch can still complete the circuit.' },
+  { id: 'rear-switch-open', label: 'Rear switch stuck open', explanation: 'The rear branch cannot close; the front branch can still complete the circuit.' },
+  { id: 'branch-fuse-open', label: 'Open branch fuse', explanation: 'Neither switch branch can receive supply through the modelled branch fuse.' },
+  { id: 'lamp-return-open', label: 'Open lamp return', explanation: 'There is no complete return path even when a switch closes.' },
+]
 export type BrakeWire = {
   id: string
   label: string
@@ -23,16 +31,18 @@ export const brakeWires: BrakeWire[] = [
   { id: 'return', label: 'Lamp return', net: 'return', codes: ['Bl', 'G'], colours: ['Black', 'Green'], explanation: 'The lamp-side black return becomes green at the 3P connector and joins the ground wiring.', path: 'M 795 270 L 795 430 L 110 430 L 110 270', labelX: 430, labelY: 415 },
 ]
 
-export function brakeState({ ignition, front, rear }: BrakeControls) {
-  const lampOn = ignition && (front || rear)
+export function brakeState({ ignition, front, rear, fault = 'none' }: BrakeControls) {
+  const frontClosed = front && fault !== 'front-switch-open'
+  const rearClosed = rear && fault !== 'rear-switch-open'
+  const lampOn = ignition && (frontClosed || rearClosed) && fault !== 'branch-fuse-open' && fault !== 'lamp-return-open'
   return {
     lampOn,
-    closedBranches: [...(ignition && front ? ['front'] : []), ...(ignition && rear ? ['rear'] : [])],
+    closedBranches: [...(ignition && frontClosed ? ['front'] : []), ...(ignition && rearClosed ? ['rear'] : [])],
     // This is a completed-path highlight, not a voltage map or current measurement.
     activeWires: lampOn ? [
       'battery', 'ignition-feed', 'brake-feed', 'return',
-      ...(front ? ['front-in', 'front-out'] : []),
-      ...(rear ? ['rear-in', 'rear-out'] : []),
+      ...(frontClosed ? ['front-in', 'front-out'] : []),
+      ...(rearClosed ? ['rear-in', 'rear-out'] : []),
     ] : [],
   }
 }

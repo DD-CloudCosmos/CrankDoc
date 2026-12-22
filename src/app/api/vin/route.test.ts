@@ -23,6 +23,14 @@ describe('GET /api/vin', () => {
     expect(response.status).toBe(400)
   })
 
+  it('rejects unreliable upstream decode even with HTTP 200', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ Results: [{ Make: 'SHERMAN + REILLY', ErrorCode: '1,11,14,400' }] }) })
+    const { GET } = await import('./route')
+    const response = await GET(new Request('http://localhost/api/vin?vin=12345678901234567'))
+    expect(response.status).toBe(422)
+    expect((await response.json()).error).toMatch(/could not reliably decode/)
+  })
+
   it('returns decoded VIN data on success', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

@@ -8,14 +8,14 @@ import { GroupedList, ListRow } from '@/components/ui/grouped-list'
 import { AppIcon } from '@/components/Logo'
 import { BikeThumb } from '@/components/BikeThumb'
 import { useGarage } from '@/hooks/useGarage'
-import { SKILL_LEVELS, type GarageBikeOption } from '@/lib/garage'
+import { SKILL_LEVELS, garageBikeVariant, type GarageBikeOption } from '@/lib/garage'
 import { cn } from '@/lib/utils'
 
 type Step = 'welcome' | 'bikes' | 'skill' | 'done'
 
 interface OnboardingProps {
   bikes: GarageBikeOption[]
-  /** Guides that apply to every bike (shown in the final count) */
+  /** General catalogue count, not a promise of compatibility. */
   universalTreeCount: number
 }
 
@@ -62,7 +62,7 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
   if (!open || !garage) return null
 
   const selected = bikes.filter((bike) => garage.bikeIds.includes(bike.id))
-  const guideCount = selected.reduce((sum, bike) => sum + bike.treeCount, 0) + universalTreeCount
+  const guideCount = selected.reduce((sum, bike) => sum + bike.treeCount, 0)
 
   function finish() {
     completeOnboarding()
@@ -85,8 +85,8 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
   const diagnoseHref = selected.length === 1 ? `/diagnose?bike=${selected[0].id}` : '/diagnose'
   const doneLine =
     selected.length === 0
-      ? `${guideCount} guides ready to go.`
-      : `${selected.length === 1 ? `${selected[0].make} ${selected[0].model}` : `${selected.length} bikes`} added. ${guideCount} guides ready to go.`
+      ? `${universalTreeCount} general guides available. Check which apply to your bike.`
+      : `${selected.length === 1 ? `${selected[0].make} ${selected[0].model}` : `${selected.length} bikes`} added. ${guideCount ? `${guideCount} model-specific guides available.` : "No model-specific guides yet. Explore relevant general troubleshooting instead."}`
 
   return (
     <div className="fixed inset-0 z-[60] flex items-stretch justify-center bg-black/40 md:items-center md:p-6">
@@ -113,8 +113,8 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
               CrankDoc
             </h2>
             <ul className="mt-10 space-y-6">
-              <Feature icon={<GitFork />} title="Guided diagnosis" body="Answer one question at a time until you find the cause." />
-              <Feature icon={<Gauge />} title="Specs for your bike" body="Torque values, fluids and intervals, right in the step." />
+              <Feature icon={<GitFork />} title="Guided diagnosis" body="Answer one question at a time to narrow down possible causes." />
+              <Feature icon={<Gauge />} title="Specs for your bike" body="Look up available torque values, fluids and service intervals." />
               <Feature icon={<ShieldCheck />} title="Safety first" body="Every step tells you when to take care, or call a pro." />
             </ul>
             <p className="mt-auto pt-8 text-center text-[13px] text-muted-foreground">
@@ -148,9 +148,9 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
                     return (
                         <ListRow
                           key={bike.id}
-                          buttonProps={{ role: 'checkbox', 'aria-checked': isSelected, 'aria-label': `${bike.make} ${bike.model}` }}
+                          buttonProps={{ role: 'checkbox', 'aria-checked': isSelected, 'aria-label': [bike.make, bike.model, garageBikeVariant(bike)].filter(Boolean).join(' ') }}
                           label={bike.model}
-                          subtitle={bike.make}
+                          subtitle={[bike.make, garageBikeVariant(bike)].filter(Boolean).join(' · ')}
                           onClick={() => toggleBike(bike.id)}
                           leading={
                             <BikeThumb

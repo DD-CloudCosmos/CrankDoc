@@ -31,8 +31,8 @@ describe('GarageStrip', () => {
     store({ bikeIds: ['a', 'b'], skill: null, onboarded: true })
     render(<GarageStrip bikes={bikes} />)
     expect(screen.getByRole('link', { name: 'Diagnose BMW R 1250 GS' })).toHaveAttribute('href', '/diagnose?bike=a')
-    expect(screen.getByText('8 guides')).toBeInTheDocument()
-    expect(screen.getByText('1 guide')).toBeInTheDocument()
+    expect(screen.getByText('8 model-specific guides')).toBeInTheDocument()
+    expect(screen.getByText('1 model-specific guide')).toBeInTheDocument()
   })
 
   it('ignores saved ids that are no longer in the catalogue', () => {

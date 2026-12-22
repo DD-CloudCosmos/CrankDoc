@@ -15,7 +15,7 @@ describe('RecallsPage', () => {
 
   it('renders the page description', () => {
     render(<RecallsPage />)
-    expect(screen.getByText(/search nhtsa safety recalls/i)).toBeInTheDocument()
+    expect(screen.getByText(/browse cached US NHTSA safety recall records/i)).toBeInTheDocument()
   })
 
   it('renders the RecallList component', () => {

@@ -51,7 +51,7 @@ describe('Home page', () => {
     await renderHome()
     expect(screen.getByRole('heading', { name: /get the highlights/i })).toBeInTheDocument()
     expect(screen.getByText(/119 guides narrow it down/i)).toBeInTheDocument()
-    expect(screen.getByText(/664 fault codes/i)).toBeInTheDocument()
+    expect(screen.getByText(/664 fault-code entries/i)).toBeInTheDocument()
     expect(screen.getByText('43 Nm')).toBeInTheDocument()
   })
 

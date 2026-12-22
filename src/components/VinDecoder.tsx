@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { GroupedList, ListRow } from '@/components/ui/grouped-list'
@@ -26,11 +27,15 @@ export function VinDecoder() {
     try {
       const response = await fetch(`/api/vin?vin=${encodeURIComponent(vin)}`)
       if (!response.ok) {
-        setError('Failed to decode VIN. Please try again.')
+        let message = 'Failed to decode VIN. Please try again.'
+        try { const body = await response.json(); if (typeof body.error === 'string') message = body.error } catch { /* use fallback */ }
+        setError(message)
         return
       }
       const data: VinDecodedResult = await response.json()
-      setResult(data)
+      if (data.errorCode && data.errorCode.split(',').some(code => code.trim() !== '0')) {
+        setError('This VIN could not be decoded reliably. Choose your bike manually.')
+      } else setResult(data)
     } catch {
       setError('Failed to decode VIN. Please check your connection.')
     } finally {
@@ -89,6 +94,7 @@ export function VinDecoder() {
         </div>
       )}
 
+      <p className="text-[15px] text-muted-foreground">US NHTSA data may not identify European or other market variants. <Link className="text-link underline" href="/bikes">Choose your bike manually</Link>.</p>
       {result && displayFields.length > 0 && (
         <GroupedList header="Decoded VIN Results">
           {displayFields.map(({ label, value }) => (
@@ -96,6 +102,7 @@ export function VinDecoder() {
           ))}
         </GroupedList>
       )}
+      {result && displayFields.length > 0 && <Button asChild variant="secondary"><Link href={`/bikes?search=${encodeURIComponent([result.make, result.model].filter(Boolean).join(' '))}`}>Find matching bike references</Link></Button>}
     </div>
   )
 }

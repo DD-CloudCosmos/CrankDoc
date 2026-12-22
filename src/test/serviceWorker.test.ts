@@ -20,18 +20,19 @@ function loadServiceWorker() {
   }
   const fetchMock = vi.fn()
   const sandbox = {
-    self: { addEventListener: (type: string, fn: Handler) => (listeners[type] = fn), clients: { claim: vi.fn() } },
+    self: { location: { origin: 'https://crankdoc.app' }, addEventListener: (type: string, fn: Handler) => (listeners[type] = fn), clients: { claim: vi.fn() } },
     caches,
     fetch: fetchMock,
     URL,
     Promise,
+    Response,
   }
   const source = fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8')
   vm.runInNewContext(source, sandbox)
 
-  async function dispatchFetch(url: string, mode = 'no-cors') {
+  async function dispatchFetch(url: string, mode = 'no-cors', method = 'GET') {
     let responded: Promise<unknown> | undefined
-    listeners.fetch({ request: { url, mode }, respondWith: (p: Promise<unknown>) => (responded = p) })
+    listeners.fetch({ request: { url, mode, method }, respondWith: (p: Promise<unknown>) => (responded = p) })
     return responded
   }
 
@@ -48,7 +49,7 @@ describe('service worker', () => {
   })
 
   it('uses a cache version newer than the pre-makeover cache', () => {
-    expect(sw.source).toContain("const CACHE_NAME = 'crankdoc-v3'")
+    expect(sw.source).toContain("const CACHE_NAME = 'crankdoc-v4'")
   })
 
   it('serves page navigations from the network first and caches them', async () => {
@@ -70,6 +71,14 @@ describe('service worker', () => {
     const response = await sw.dispatchFetch('https://crankdoc.app/icons/icon-192.png')
     expect(response).toBe('cached-response')
     expect(sw.fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('never caches admin, VIN, cross-origin or non-GET traffic', async () => {
+    for (const url of ['https://crankdoc.app/admin/manuals', 'https://crankdoc.app/api/admin/login', 'https://crankdoc.app/api/vin?vin=test', 'https://other.example/']) {
+      expect(await sw.dispatchFetch(url,'navigate')).toBeUndefined()
+    }
+    expect(await sw.dispatchFetch('https://crankdoc.app/api/search','cors','POST')).toBeUndefined()
+    expect(sw.cache.put).not.toHaveBeenCalled()
   })
 
   it('uses network-first for guide pages and the DTC API', async () => {

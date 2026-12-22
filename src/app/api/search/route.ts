@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import type { SearchResponse, SearchResultItem } from '@/types/search.types'
 
-/** Strip characters that could manipulate PostgREST filter syntax */
-function sanitizeQuery(q: string): string {
-  return q.replace(/[,.()"'\\]/g, '')
-}
+import { searchTokens, searchFilter } from '@/lib/searchTerms'
 
 export async function GET(request: Request): Promise<NextResponse<SearchResponse | { error: string }>> {
   const { searchParams } = new URL(request.url)
   const q = searchParams.get('q')?.trim() || ''
   const limit = Math.min(10, Math.max(1, parseInt(searchParams.get('limit') || '3', 10) || 3))
 
-  if (!q || q.length < 2) {
+  const terms = searchTokens(q)
+
+  if (!q || q.length < 2 || !terms.length) {
     return NextResponse.json(
       { error: 'Query parameter "q" is required and must be at least 2 characters' },
       { status: 400 }
@@ -21,7 +20,6 @@ export async function GET(request: Request): Promise<NextResponse<SearchResponse
 
   try {
     const supabase = createServerClient()
-    const safeQ = sanitizeQuery(q)
 
     // Run all 5 queries in parallel — partial failures return empty arrays
     const results = await Promise.allSettled([
@@ -29,35 +27,35 @@ export async function GET(request: Request): Promise<NextResponse<SearchResponse
       supabase
         .from('motorcycles')
         .select('id, make, model, year_start, year_end, category')
-        .or(`model.ilike.%${safeQ}%,make.ilike.%${safeQ}%`)
+        .or(searchFilter(terms, ['model', 'make', 'generation']))
         .limit(limit),
 
       // 2. DTC Codes
       supabase
         .from('dtc_codes')
         .select('id, code, description, manufacturer')
-        .or(`code.ilike.%${safeQ}%,description.ilike.%${safeQ}%`)
+        .or(searchFilter(terms, ['code', 'description', 'manufacturer']))
         .limit(limit),
 
       // 3. Glossary Terms
       supabase
         .from('glossary_terms')
         .select('id, term, definition, slug')
-        .or(`term.ilike.%${safeQ}%,definition.ilike.%${safeQ}%`)
+        .or(searchFilter(terms, ['term', 'definition']))
         .limit(limit),
 
       // 4. Diagnostic Trees
       supabase
         .from('diagnostic_trees')
         .select('id, title, description, motorcycle_id')
-        .or(`title.ilike.%${safeQ}%,description.ilike.%${safeQ}%`)
+        .or(searchFilter(terms, ['title', 'description']))
         .limit(limit),
 
       // 5. Recalls
       supabase
         .from('recalls')
         .select('id, nhtsa_campaign_number, make, model, model_year, summary')
-        .or(`summary.ilike.%${safeQ}%,component.ilike.%${safeQ}%`)
+        .or(searchFilter(terms, ['summary', 'component', 'make', 'model']))
         .limit(limit),
     ])
 

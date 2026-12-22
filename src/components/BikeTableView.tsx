@@ -104,7 +104,7 @@ export function BikeTableView({ motorcycles, sort, sortDir }: BikeTableViewProps
               </TableHead>
               <SortHeader label="Displacement" field="displacement_cc" currentSort={sort} currentDir={sortDir} className="text-right" />
               <SortHeader label="HP" field="horsepower" currentSort={sort} currentDir={sortDir} className="text-right" />
-              <SortHeader label="Weight" field="dry_weight_kg" currentSort={sort} currentDir={sortDir} className="text-right" />
+              <SortHeader label="Recorded weight" field="dry_weight_kg" currentSort={sort} currentDir={sortDir} className="text-right" />
             </TableRow>
           </TableHeader>
           <TableBody>

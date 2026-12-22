@@ -4,7 +4,7 @@ import type { GarageBikeOption } from '@/lib/garage'
 
 export interface GarageBikeData {
   bikes: GarageBikeOption[]
-  /** Guides with no motorcycle_id (they apply to every bike) */
+  /** Guides with no motorcycle_id; compatibility varies by vehicle type. */
   universalTreeCount: number
 }
 
@@ -43,6 +43,9 @@ export async function getGarageBikeData(): Promise<GarageBikeData> {
         id: moto.id,
         make: moto.make,
         model: moto.model,
+        generation: moto.generation,
+        yearStart: moto.year_start,
+        yearEnd: moto.year_end,
         imageUrl: image?.image_url ?? null,
         imageAlt: image?.alt_text ?? null,
         treeCount: treeCounts.get(moto.id) ?? 0,

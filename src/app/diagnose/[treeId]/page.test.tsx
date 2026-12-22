@@ -128,6 +128,13 @@ describe('DiagnoseTreePage', () => {
     expect(screen.getByText(/Honda CBR600RR/)).toBeInTheDocument()
   })
 
+  it('labels general guidance with the requested exact variant and keeps it general', async () => {
+    vi.mocked(createServerClient).mockReturnValue(makeClientForTree(mockUniversalTree, { ...mockMotorcycle, generation: '2007–2012' } as typeof mockMotorcycle) as never)
+    render(await DiagnoseTreePage({ params: Promise.resolve({ treeId: 'tree-universal' }), searchParams: Promise.resolve({ bike: 'moto-1' }) }))
+    expect(screen.getByText('Honda CBR600RR · 2007–2012 · General guide')).toBeInTheDocument()
+    expect(screen.getByRole('link', {name:/back to symptoms/i})).toHaveAttribute('href','/diagnose?bike=moto-1')
+  })
+
   it('renders step indicator at step 3', async () => {
     vi.mocked(createServerClient).mockReturnValue(makeClientForTree(mockTreeRow) as never)
 
@@ -145,11 +152,11 @@ describe('DiagnoseTreePage', () => {
     expect(backLink).toHaveAttribute('href', '/diagnose?bike=moto-1')
   })
 
-  it('back link goes to /diagnose when tree has no motorcycle', async () => {
+  it('back link returns to the general symptom list when no motorcycle', async () => {
     vi.mocked(createServerClient).mockReturnValue(makeClientForTree(mockUniversalTree, null) as never)
 
     render(await DiagnoseTreePage({ params: Promise.resolve({ treeId: 'tree-universal' }) }))
     const backLink = screen.getByRole('link', { name: /back to symptoms/i })
-    expect(backLink).toHaveAttribute('href', '/diagnose')
+    expect(backLink).toHaveAttribute('href', '/diagnose?bike=general')
   })
 })

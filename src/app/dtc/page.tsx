@@ -14,7 +14,7 @@ export default async function DtcPage({ searchParams }: PageProps) {
     <PageContainer>
       <PageHeader
         title="Fault Codes"
-        subtitle={`Look up ${SITE_STATS.dtcCount} motorcycle fault codes from ${SITE_STATS.dtcManufacturerCount} manufacturers by code, system or symptom.`}
+        subtitle={`Look up ${SITE_STATS.dtcCount} motorcycle fault-code entries from ${SITE_STATS.dtcManufacturerCount} manufacturers by code, system or symptom.`}
       />
       <DtcCodeList initialQuery={initialQuery} />
     </PageContainer>

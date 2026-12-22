@@ -1,5 +1,5 @@
 // Bump on every visual redesign so installed apps drop stale pages
-const CACHE_NAME = 'crankdoc-v3'
+const CACHE_NAME = 'crankdoc-v4'
 const STATIC_ASSETS = [
   '/',
   '/diagnose',
@@ -24,6 +24,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/api/admin/') || url.pathname === '/api/vin') return
 
   // Network-first for cacheable API routes
   if (CACHEABLE_API_PATHS.some((path) => url.pathname.startsWith(path))) {
@@ -39,7 +40,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => caches.match(event.request))
+        .catch(async () => (await caches.match(event.request)) || new Response('Not available offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
     )
     return
   }
@@ -57,7 +58,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => caches.match(event.request))
+        .catch(async () => (await caches.match(event.request)) || new Response('Not available offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
     )
     return
   }
@@ -65,7 +66,7 @@ self.addEventListener('fetch', (event) => {
   // Network-first fallback for other API routes
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request).catch(async () => (await caches.match(event.request)) || new Response('Not available offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
     )
     return
   }
@@ -84,7 +85,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response
         })
-        .catch(() => caches.match(event.request))
+        .catch(async () => (await caches.match(event.request)) || new Response('Not available offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
     )
     return
   }

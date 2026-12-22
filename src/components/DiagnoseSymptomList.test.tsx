@@ -125,14 +125,14 @@ describe('DiagnoseSymptomList', () => {
   it('shows "General Guides" when motorcycle is null', () => {
     render(<DiagnoseSymptomList motorcycle={null} trees={mockTrees} bikeId="general" />)
     expect(screen.getByText('General Guides')).toBeInTheDocument()
-    expect(screen.getByText('Universal troubleshooting for all motorcycles')).toBeInTheDocument()
+    expect(screen.getByText('General motorcycle and scooter troubleshooting')).toBeInTheDocument()
   })
 
   it('renders empty state when trees array is empty', () => {
     render(<DiagnoseSymptomList motorcycle={mockMotorcycle} trees={[]} bikeId="moto-1" />)
-    expect(screen.getByText('No diagnostic guides found for this motorcycle')).toBeInTheDocument()
-    const backLink = screen.getByRole('link', { name: /back to bike selection/i })
-    expect(backLink).toHaveAttribute('href', '/diagnose')
+    expect(screen.getByText('No model-specific diagnostic guides yet.')).toBeInTheDocument()
+    const backLink = screen.getByRole('link', { name: /browse general guides/i })
+    expect(backLink).toHaveAttribute('href', '/diagnose?bike=general')
   })
 
   it('renders heading "What\'s the problem?"', () => {
@@ -148,4 +148,12 @@ describe('DiagnoseSymptomList', () => {
     expect(screen.getByText('General')).toBeInTheDocument()
     expect(screen.getByText('General Check')).toBeInTheDocument()
   })
+})
+
+it('filters compatible general guidance and preserves the selected bike when opening it', () => {
+  const general = makeTree({ id: 'general-start', title: "Engine Won't Start", motorcycle_id: null })
+  render(<DiagnoseSymptomList motorcycle={mockMotorcycle} trees={[]} generalTrees={[general]} bikeId="moto-1" initialSymptom="wont start" />)
+  const link = screen.getByRole('link', {name: /engine won't start/i})
+  expect(link).toHaveAttribute('href','/diagnose/general-start?bike=moto-1')
+  expect(screen.getByText(/not specific to this model/i)).toBeInTheDocument()
 })

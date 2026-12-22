@@ -69,11 +69,13 @@ export function BrakeCircuitDiagram({ controls, selected, onSelect, showColours 
         <circle cx="180" cy="220" r="4" /><circle cx="260" cy="220" r="4" />
         <path d={controls.ignition ? 'M184 220 L256 220' : 'M184 220 L250 190'} />
         <circle cx="510" cy="150" r="4" /><circle cx="590" cy="150" r="4" />
-        <path d={controls.front ? 'M514 150 L586 150' : 'M514 150 L580 120'} />
+        <path d={controls.front && controls.fault !== 'front-switch-open' ? 'M514 150 L586 150' : 'M514 150 L580 120'} />
         <circle cx="510" cy="330" r="4" /><circle cx="590" cy="330" r="4" />
-        <path d={controls.rear ? 'M514 330 L586 330' : 'M514 330 L580 300'} />
+        <path d={controls.rear && controls.fault !== 'rear-switch-open' ? 'M514 330 L586 330' : 'M514 330 L580 300'} />
         <path d="M780 430 H810 M785 438 H805 M790 446 H800" />
       </g>
+      {controls.fault === 'branch-fuse-open' && <text x="385" y="60" textAnchor="middle" className="fill-danger" fontSize="12">OPEN</text>}
+      {controls.fault === 'lamp-return-open' && <text x="795" y="400" textAnchor="middle" className="fill-danger" fontSize="12">RETURN OPEN</text>}
       <g className="fill-foreground"><circle cx="450" cy="90" r="5" /><circle cx="640" cy="240" r="5" /></g>
     </svg>
   )

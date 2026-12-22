@@ -41,9 +41,6 @@ const desktopItems = [
   { name: "Diagnose", href: "/diagnose" },
   { name: "Bikes", href: "/bikes" },
   { name: "Codes", href: "/dtc" },
-  { name: "Glossary", href: "/glossary" },
-  { name: "Recalls", href: "/recalls" },
-  { name: "VIN", href: "/vin" },
 ];
 
 /** A route is active for its own path and any nested path (e.g. /bikes/123). */
@@ -57,6 +54,7 @@ export function Navigation() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+  const desktopMoreRef = useRef<HTMLDivElement>(null);
 
   const handleSearchOpen = useCallback(() => {
     setMoreOpen(false);
@@ -68,7 +66,7 @@ export function Navigation() {
     if (!moreOpen) return;
 
     function handleMouseDown(e: MouseEvent) {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+      if (!moreRef.current?.contains(e.target as Node) && !desktopMoreRef.current?.contains(e.target as Node)) {
         setMoreOpen(false);
       }
     }
@@ -112,6 +110,12 @@ export function Navigation() {
                 </Link>
               );
             })}
+            <div className="relative" ref={desktopMoreRef}>
+              <button type="button" className={cn("text-[13px] min-h-11", moreActive ? "text-foreground font-semibold" : "text-muted-foreground")} aria-label="More tools" aria-expanded={moreOpen} onClick={() => setMoreOpen(prev => !prev)}>More</button>
+              {moreOpen && <div className="absolute top-full right-0 w-52 rounded-[14px] bg-card shadow-float">
+                {moreItems.map(item => <Link key={item.href} href={item.href} onClick={() => setMoreOpen(false)} aria-current={isActiveRoute(pathname, item.href) ? 'page' : undefined} className="flex min-h-11 items-center gap-2 px-4 text-[15px] hover:bg-accent/60"><item.icon className="h-4 w-4" aria-hidden="true" />{item.name}</Link>)}
+              </div>}
+            </div>
           </nav>
 
           <div className="ml-auto hidden md:block">

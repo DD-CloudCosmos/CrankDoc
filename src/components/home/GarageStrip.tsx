@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BikeThumb } from '@/components/BikeThumb'
 import { useGarage } from '@/hooks/useGarage'
-import type { GarageBikeOption } from '@/lib/garage'
+import { garageBikeVariant, type GarageBikeOption } from '@/lib/garage'
 
 interface GarageStripProps {
   bikes: GarageBikeOption[]
@@ -52,14 +52,14 @@ export function GarageStrip({ bikes }: GarageStripProps) {
                 />
                 <div className="flex items-center gap-3 p-4">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13px] text-muted-foreground">{bike.make}</div>
+                    <div className="text-[13px] text-muted-foreground">{[bike.make, garageBikeVariant(bike)].filter(Boolean).join(' · ')}</div>
                     <div className="truncate text-[20px] font-semibold tracking-[-0.02em]">{bike.model}</div>
                     <div className="text-[13px] text-muted-foreground">
-                      {bike.treeCount} {bike.treeCount === 1 ? 'guide' : 'guides'}
+                      {bike.treeCount ? `${bike.treeCount} model-specific ${bike.treeCount === 1 ? 'guide' : 'guides'}` : 'Explore general guidance'}
                     </div>
                   </div>
                   <Button asChild size="sm">
-                    <Link href={`/diagnose?bike=${bike.id}`} aria-label={`Diagnose ${bike.make} ${bike.model}`}>
+                    <Link href={`/diagnose?bike=${bike.id}`} aria-label={["Diagnose", bike.make, bike.model, garageBikeVariant(bike)].filter(Boolean).join(" ")}>
                       Diagnose
                     </Link>
                   </Button>
