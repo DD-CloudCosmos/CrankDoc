@@ -6,13 +6,13 @@
 ## Ready
 
 ### TODO-029: Apply the security fixes to production
-- **Branch:** N/A (production steps, David only — needs the Supabase dashboard and Vercel)
+- **Status:** Production database protection and guide repairs verified 2026-12-22. Remaining: private admin manual coverage needs server-only configuration, not a public access change.
 - **Acceptance criteria:**
-  1. Run `supabase/migrations/007_lock_down_manuals.sql` in the Supabase SQL editor. Check that a manual's old public URL now returns an error.
-  2. Set `SUPABASE_SERVICE_ROLE_KEY` on Vercel (Production and Preview), otherwise `/admin/manuals` shows an error.
-  3. Publish the corrected guides: `node scripts/import-trees.js bmw-r1250gs-wont-start.json harley-sportster1200-wont-start.json harley-sportster883-starter.json kawasaki-ninja400-wont-start.json yamaha-mt07-wont-start.json`
-  4. Remove `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` from Vercel if they are set there (the deployed app no longer uses them).
-  5. In the Supabase SQL editor, check that no `exec_sql` function exists: `select proname from pg_proc where proname = 'exec_sql';`
+  1. [x] Migration `20261222142224_lock_down_manuals_and_private_rag_permissions.sql` recorded in the production migration history (includes 007 changes plus privilege restrictions). The old public manual URL returned HTTP 400; the 14 stored files remain intact. Do not reapply.
+  2. [ ] `SUPABASE_SERVICE_ROLE_KEY` was absent from the project's Production and Preview environment variable lists, including linked shared variables, on 2026-12-22. Configure the correct secret **server-side only** without printing, copying to source, or exposing it as `NEXT_PUBLIC_*`; then redeploy and verify authenticated `/admin/manuals`. Public diagnosis does not use this key. Keep the bucket private.
+  3. [x] Five corrected guides (BMW R1250GS, Harley Sportster 1200/883, Ninja 400, MT-07) updated and checked in place on production; IDs and all 119 guide records retained. Live BMW warning verified. Do not reimport.
+  4. [x] `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` absent from the project's environment-variable lists on 2026-12-22; no removal needed.
+  5. [x] Production `exec_sql` absence verified on 2026-12-22.
 - **Dependencies:** PR for TODO-028 merged
 - **Complexity:** S
 
