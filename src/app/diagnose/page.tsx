@@ -2,6 +2,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { DiagnoseStepIndicator } from '@/components/DiagnoseStepIndicator'
 import { DiagnoseBikeSelector } from '@/components/DiagnoseBikeSelector'
 import { DiagnoseSymptomList } from '@/components/DiagnoseSymptomList'
+import { generalGuidesForBike } from '@/lib/diagnosticScope'
 import { PageContainer, PageHeader } from '@/components/PageHeader'
 import type { Motorcycle, DiagnosticTree } from '@/types/database.types'
 
@@ -96,20 +97,23 @@ async function getUniversalTrees(): Promise<DiagnosticTree[]> {
 export default async function DiagnosePage({ searchParams }: PageProps) {
   const params = await searchParams
   const bikeId = typeof params.bike === 'string' ? params.bike : undefined
+  const symptom = typeof params.symptom === 'string' ? params.symptom.slice(0,120) : ''
 
   // Step 2: Bike selected (specific or general)
   if (bikeId) {
     const isGeneral = bikeId === 'general'
-    const [motorcycle, trees] = await Promise.all([
+    const [motorcycle, trees, generalTrees] = await Promise.all([
       isGeneral ? Promise.resolve(null) : getMotorcycle(bikeId),
       isGeneral ? getUniversalTrees() : getTreesForBike(bikeId),
+      isGeneral ? Promise.resolve([]) : getUniversalTrees(),
     ])
+    const fallback = motorcycle ? generalGuidesForBike(generalTrees, motorcycle.category) : []
 
     return (
       <PageContainer narrow>
         <DiagnoseStepIndicator currentStep={2} bikeId={bikeId} />
         <PageHeader title="Diagnose" className="mb-5" />
-        <DiagnoseSymptomList motorcycle={motorcycle} trees={trees} bikeId={bikeId} />
+        <DiagnoseSymptomList motorcycle={motorcycle} trees={trees} generalTrees={fallback} bikeId={bikeId} initialSymptom={symptom} />
       </PageContainer>
     )
   }
@@ -124,7 +128,7 @@ export default async function DiagnosePage({ searchParams }: PageProps) {
     <PageContainer narrow>
       <DiagnoseStepIndicator currentStep={1} />
       <PageHeader title="Diagnose" subtitle="Pick a bike, choose the symptom, and follow the steps." className="mb-5" />
-      <DiagnoseBikeSelector motorcycles={motorcycles} treeCounts={treeCounts} />
+      <DiagnoseBikeSelector motorcycles={motorcycles} treeCounts={treeCounts} initialSymptom={symptom} />
     </PageContainer>
   )
 }

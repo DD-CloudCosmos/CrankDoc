@@ -103,3 +103,16 @@ it('keeps an applied rear brake available when returning to the front-brake step
     await user.click(screen.getByRole('button', { name: 'Rear brake' }))
     expect(screen.getByRole('status', { name: 'Lamp state' })).toHaveTextContent('Brake light off')
   })
+
+it('provides a virtual open-front-switch exercise with the rear branch still available', async () => {
+  const user = userEvent.setup()
+  render(<BrakeLightExplorer initialMode="explore" />)
+  await user.selectOptions(screen.getByRole('combobox', {name:'Virtual fault'}),'front-switch-open')
+  await user.click(screen.getByRole('button',{name:'Ignition'}))
+  await user.click(screen.getByRole('button',{name:'Front brake'}))
+  expect(screen.getByRole('status',{name:'Lamp state'})).toHaveTextContent('Brake light off')
+  await user.click(screen.getByRole('button',{name:'Rear brake'}))
+  expect(screen.getByRole('status',{name:'Lamp state'})).toHaveTextContent('Brake light on')
+  await user.click(screen.getByRole('button',{name:'Explain this fault'}))
+  expect(screen.getByText(/front branch cannot close/)).toBeInTheDocument()
+})

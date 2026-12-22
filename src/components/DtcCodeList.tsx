@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { DtcSearch } from '@/components/DtcSearch'
 import { DtcCategoryFilter } from '@/components/DtcCategoryFilter'
@@ -263,6 +265,8 @@ export function DtcCodeList({ initialQuery = '' }: DtcCodeListProps) {
                               </div>
                             )}
 
+                            <p className="text-[13px] text-muted-foreground">A code narrows a system or circuit; it does not prove a component has failed. Confirm the exact model and manufacturer reference before replacing parts.</p>
+                            <Link className="inline-block text-link underline" href="/diagnose">Choose your bike and start guided diagnosis</Link>
                             {code.fix_reference && (
                               <div className="border-t border-separator pt-3">
                                 <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">

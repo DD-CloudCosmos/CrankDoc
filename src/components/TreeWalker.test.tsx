@@ -184,6 +184,26 @@ describe('TreeWalker', () => {
     expect(screen.getByText(/step 2/i)).toBeInTheDocument()
   })
 
+  it('restores a job after reload and records observations', async () => {
+    window.localStorage.clear()
+    const user = userEvent.setup()
+    const view = render(<TreeWalker guideId="test-guide" bikeId="test-bike" treeData={mockTreeData} treeTitle="Starting" />)
+    await user.click(screen.getByText('Yes, it cranks'))
+    await user.type(screen.getByRole('textbox', { name: /measurement or observation/i }), '12.4 V')
+    view.unmount()
+    render(<TreeWalker guideId="test-guide" bikeId="test-bike" treeData={mockTreeData} treeTitle="Starting" />)
+    expect(screen.getByText('Check battery voltage')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /measurement or observation/i })).toHaveValue('12.4 V')
+  })
+
+  it('does not present a possible cause as a confirmed diagnosis', async () => {
+    const user = userEvent.setup()
+    render(<TreeWalker treeData={mockTreeData} treeTitle="Starting" />)
+    await user.click(screen.getByText('No, nothing happens'))
+    expect(screen.getByText(/possible cause or next step/i)).toBeInTheDocument()
+    expect(screen.queryByText('Diagnosis complete')).not.toBeInTheDocument()
+  })
+
   it('displays the tree title', () => {
     render(<TreeWalker treeData={mockTreeData} treeTitle="Engine Won't Start" />)
     expect(screen.getByText("Engine Won't Start")).toBeInTheDocument()

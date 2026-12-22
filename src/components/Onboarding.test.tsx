@@ -76,7 +76,7 @@ describe('Onboarding', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.getByRole('dialog', { name: /you're all set/i })).toBeInTheDocument()
-    expect(screen.getByText('BMW R 1250 GS added. 26 guides ready to go.')).toBeInTheDocument()
+    expect(screen.getByText('BMW R 1250 GS added. 8 model-specific guides available.')).toBeInTheDocument()
     expect(storedGarage()).toEqual({ bikeIds: ['bmw-id'], skill: 'beginner', onboarded: true })
 
     // One bike → Start Diagnosing goes straight to that bike
@@ -91,7 +91,7 @@ describe('Onboarding', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Yamaha MT-07' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await user.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.getByText('2 bikes added. 33 guides ready to go.')).toBeInTheDocument()
+    expect(screen.getByText('2 bikes added. 15 model-specific guides available.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Start Diagnosing' })).toHaveAttribute('href', '/diagnose')
 
     await user.click(screen.getByRole('button', { name: 'Explore CrankDoc' }))
@@ -158,4 +158,18 @@ describe('Onboarding', () => {
     expect(screen.getByText(/couldn't be loaded/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
   })
+})
+
+it('distinguishes identical model names by generation and does not promise universal coverage', async () => {
+  window.localStorage.clear()
+  const user = userEvent.setup()
+  const variants = [{...bikes[0], id:'older', generation:'2008', treeCount:0},{...bikes[0], id:'newer', generation:'2020', treeCount:2}]
+  render(<Onboarding bikes={variants} universalTreeCount={18}/>)
+  await user.click(screen.getByRole('button',{name:'Continue'}))
+  await user.click(screen.getByRole('checkbox',{name:'BMW R 1250 GS 2008'}))
+  expect(screen.getByRole('checkbox',{name:'BMW R 1250 GS 2020'})).toHaveAttribute('aria-checked','false')
+  await user.click(screen.getByRole('button',{name:'Continue'}))
+  await user.click(screen.getByRole('button',{name:'Done'}))
+  expect(screen.getByText(/No model-specific guides yet/)).toBeInTheDocument()
+  expect(screen.queryByText(/18 guides ready/)).not.toBeInTheDocument()
 })

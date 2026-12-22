@@ -183,14 +183,8 @@ describe('DiagnosePage', () => {
           // diagnostic_trees for specific bike
           return {
             select: vi.fn(() => ({
-              eq: vi.fn(() => ({
-                order: vi.fn(() => ({
-                  order: vi.fn(() => ({
-                    data: [mockTrees[0]],
-                    error: null,
-                  })),
-                })),
-              })),
+              eq: vi.fn(() => ({ order: vi.fn(() => ({ order: vi.fn(() => ({ data: [mockTrees[0]], error: null })) })) })),
+              is: vi.fn(() => ({ order: vi.fn(() => ({ order: vi.fn(() => ({ data: [{ ...mockTrees[2], title: "Engine Won't Start" }], error: null })) })) })),
             })),
           }
         }),
@@ -224,7 +218,9 @@ describe('DiagnosePage', () => {
       vi.mocked(createServerClient).mockReturnValue(makeStep2Client() as never)
 
       render(await DiagnosePage({ searchParams: Promise.resolve({ bike: 'moto-1' }) }))
-      expect(screen.getByText("Engine Won't Start")).toBeInTheDocument()
+      expect(screen.getAllByText("Engine Won't Start").length).toBeGreaterThan(0)
+      expect(screen.getByRole('region', { name: 'General guidance' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /general guide/i })).toHaveAttribute('href', '/diagnose/tree-3?bike=moto-1')
     })
   })
 
@@ -251,7 +247,7 @@ describe('DiagnosePage', () => {
 
       render(await DiagnosePage({ searchParams: Promise.resolve({ bike: 'general' }) }))
       expect(screen.getByText('General Guides')).toBeInTheDocument()
-      expect(screen.getByText('Universal troubleshooting for all motorcycles')).toBeInTheDocument()
+      expect(screen.getByText('General motorcycle and scooter troubleshooting')).toBeInTheDocument()
     })
 
     it('renders universal trees', async () => {

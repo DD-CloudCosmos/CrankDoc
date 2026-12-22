@@ -8,13 +8,12 @@ import { ProductWindow } from '@/components/home/ProductWindow'
 import { HomeHighlights } from '@/components/home/HomeHighlights'
 import { SafeDisclaimer } from '@/components/SafeDisclaimer'
 import { getGarageBikeData } from '@/lib/garageBikes.server'
-import { SITE_STATS } from '@/lib/siteStats'
 
 // Bike list changes rarely; refresh it at most hourly
 export const revalidate = 3600
 
 const GARAGE_FEATURES = [
-  { icon: WifiOff, title: 'Works offline.', body: "Pages you've opened keep working without signal." },
+  { icon: WifiOff, title: 'Limited offline access.', body: "Previously cached pages may work without signal; check your connection before relying on them." },
   { icon: Smartphone, title: 'Add to Home Screen.', body: 'Installs like an app. No app store, no updates to wait for.' },
   { icon: Lock, title: 'No account. Ever.', body: 'Your garage lives on your device. Nothing to sign up for.' },
 ]
@@ -41,7 +40,7 @@ export default async function Home() {
           Find it.
         </h1>
         <p className="mx-auto mt-5 max-w-[640px] text-[19px] leading-snug tracking-[-0.015em] text-muted-foreground sm:text-[24px]">
-          Step-by-step diagnostics for {SITE_STATS.modelCount} motorcycles and scooters. Free, no account, and it works offline.
+          Step-by-step motorcycle and scooter troubleshooting. Free, no account, with model-specific guides where available.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3.5">
           <Button asChild>
@@ -56,6 +55,11 @@ export default async function Home() {
       <div className="px-[22px] pt-12 sm:pt-16">
         <ProductWindow />
       </div>
+      <section aria-labelledby="fault-lab-title" className="mx-auto mt-10 max-w-[850px] rounded-[20px] bg-background p-6 text-center shadow-card">
+        <h2 id="fault-lab-title" className="text-[26px] font-semibold">Understand the fault, not just the code.</h2>
+        <p className="mt-2 text-[17px] text-muted-foreground">Experiment with the 2008 Honda CB1000R brake-light circuit in a virtual Electrical Fault Lab. No adapter or real wiring changes needed.</p>
+        <Button asChild variant="outline" className="mt-4"><Link href="/bikes/honda-cb1000r-sc60/brake-light?mode=explore">Try the Electrical Fault Lab</Link></Button>
+      </section>
 
       <div className="mt-24 bg-background sm:mt-32">
         <HomeHighlights />

@@ -86,8 +86,18 @@ export interface GarageBikeOption {
   id: string
   make: string
   model: string
+  generation?: string | null
+  yearStart?: number | null
+  yearEnd?: number | null
   imageUrl: string | null
   imageAlt: string | null
   /** Number of model-specific guides for this bike */
   treeCount: number
+}
+
+/** Identifies the selected generation without guessing unsupported model years. */
+export function garageBikeVariant(bike: Pick<GarageBikeOption, 'generation' | 'yearStart' | 'yearEnd'>): string {
+  if (bike.generation) return bike.generation
+  if (!bike.yearStart) return ''
+  return bike.yearEnd === bike.yearStart ? String(bike.yearStart) : `${bike.yearStart}–${bike.yearEnd ?? 'present (catalogue)'}`
 }

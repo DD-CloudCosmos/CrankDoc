@@ -91,7 +91,7 @@ export function HomeHighlights() {
           {/* Fault codes — always dark, like a scan tool screen */}
           <article className="flex min-h-[360px] flex-col rounded-[28px] bg-[#1D1D1F] p-8 text-[#F5F5F7] sm:p-9">
             <h3 className="text-[28px] font-semibold leading-tight tracking-[-0.02em]">
-              {SITE_STATS.dtcCount} fault codes.
+              {SITE_STATS.dtcCount} fault-code entries.
               <br />
               In plain English.
             </h3>

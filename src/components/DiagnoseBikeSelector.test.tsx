@@ -223,12 +223,12 @@ describe('DiagnoseBikeSelector', () => {
     expect(screen.queryByText('Kymco Agility 125')).not.toBeInTheDocument()
   })
 
-  it('shows "No guides yet" when tree count is 0 or missing', () => {
+  it('shows "General guidance" when tree count is 0 or missing', () => {
     const emptyTreeCounts: Record<string, number> = {}
     render(<DiagnoseBikeSelector motorcycles={mockMotorcycles} treeCounts={emptyTreeCounts} />)
 
-    // Should show "No guides yet" for all motorcycles
-    const noGuides = screen.getAllByText('No guides yet')
+    // Should show "General guidance" for all motorcycles
+    const noGuides = screen.getAllByText('General guidance')
     expect(noGuides).toHaveLength(mockMotorcycles.length)
   })
 })

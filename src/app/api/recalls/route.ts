@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { sortRecallRows } from '@/lib/recalls/recallOrder'
+import { searchTokens, searchFilter } from '@/lib/searchTerms'
 import { createServerClient } from '@/lib/supabase/server'
 import { fetchNhtsaRecalls, mapNhtsaToRecall } from '@/lib/recalls/nhtsaClient'
 import type { Recall, Database } from '@/types/database.types'
@@ -18,15 +20,15 @@ export async function GET(request: Request): Promise<NextResponse<RecallsApiResp
   const model = searchParams.get('model') || ''
   const year = searchParams.get('year') || ''
   const q = searchParams.get('q') || ''
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
-  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)))
+  const page = Math.max(1, (parseInt(searchParams.get('page') || '1', 10) || 1))
+  const limit = Math.min(100, Math.max(1, (parseInt(searchParams.get('limit') || '20', 10) || 20)))
 
   const offset = (page - 1) * limit
 
   try {
     const supabase = createServerClient()
 
-    const executeQuery = async () => {
+    const executeQuery = async (start = 0, batchSize = 1000) => {
       let query = supabase
         .from('recalls')
         .select('*', { count: 'exact' })
@@ -44,15 +46,31 @@ export async function GET(request: Request): Promise<NextResponse<RecallsApiResp
       }
 
       if (q) {
-        query = query.or(`component.ilike.%${q}%,summary.ilike.%${q}%,consequence.ilike.%${q}%,nhtsa_campaign_number.ilike.%${q}%`)
+        const terms = searchTokens(q)
+        if (!terms.length) return { data: [], count: 0, error: null }
+        query = query.or(searchFilter(terms, ['component', 'summary', 'consequence', 'nhtsa_campaign_number']))
       }
 
       return query
-        .order('report_received_date', { ascending: false })
-        .range(offset, offset + limit - 1)
+        .order('id', { ascending: true })
+        .range(start, start + batchSize - 1)
     }
 
-    const { data, error, count } = await executeQuery()
+    // Current schema stores mixed ISO and legacy DD/MM/YYYY strings. Sort all
+    // filtered rows chronologically before slicing; query in stable batches.
+    async function readSorted() {
+      const first = await executeQuery()
+      if (first.error) return first
+      const rows = [...(first.data ?? [])] as Recall[]
+      const total = first.count ?? rows.length
+      for (let start=1000; start < total; start+=1000) {
+        const next = await executeQuery(start)
+        if (next.error) return next
+        rows.push(...(next.data ?? []))
+      }
+      return { data: sortRecallRows(rows).slice(offset, offset + limit), count: total, error: null }
+    }
+    const { data, error, count } = await readSorted()
 
     if (error) {
       console.error('Error fetching recalls:', error)
@@ -60,7 +78,7 @@ export async function GET(request: Request): Promise<NextResponse<RecallsApiResp
     }
 
     // Cache-through: if no results and make+model+year are all provided, try live NHTSA fetch
-    if ((!data || data.length === 0) && make && model && year) {
+    if ((count === 0) && make && model && year) {
       try {
         const nhtsaResults = await fetchNhtsaRecalls(make, model, parseInt(year, 10))
 
@@ -71,7 +89,7 @@ export async function GET(request: Request): Promise<NextResponse<RecallsApiResp
           })
 
           // Re-query to get stored data with IDs
-          const { data: freshData, error: freshError, count: freshCount } = await executeQuery()
+          const { data: freshData, error: freshError, count: freshCount } = await readSorted()
 
           if (freshError) {
             console.error('Error fetching recalls after NHTSA upsert:', freshError)

@@ -1,3 +1,4 @@
+import { searchFilter, searchTokens } from '@/lib/searchTerms'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
@@ -74,7 +75,9 @@ async function getMotorcycles(
   }
 
   if (search) {
-    query = query.or(`make.ilike.%${search}%,model.ilike.%${search}%`)
+    const terms = searchTokens(search)
+    if (terms.length === 0) return []
+    query = query.or(searchFilter(terms, ['make', 'model', 'generation']))
   }
 
   const { data, error } = await query

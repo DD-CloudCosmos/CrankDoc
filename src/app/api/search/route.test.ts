@@ -159,6 +159,15 @@ describe('GET /api/search', () => {
     })
   })
 
+  it('matches full model name across make and model fields', async () => {
+    await GET(createRequest({ q: 'Honda CB1000R' }))
+    expect(mockOr).toHaveBeenCalledWith('motorcycles', 'and(or(model.ilike.%honda%,make.ilike.%honda%,generation.ilike.%honda%),or(model.ilike.%cb1000r%,make.ilike.%cb1000r%,generation.ilike.%cb1000r%))')
+  })
+
+  it('rejects wildcard-only input', async () => {
+    expect((await GET(createRequest({ q: '%%%()' }))).status).toBe(400)
+  })
+
   it('queries all 5 tables', async () => {
     await GET(createRequest({ q: 'test' }))
     expect(mockFrom).toHaveBeenCalledWith('motorcycles')

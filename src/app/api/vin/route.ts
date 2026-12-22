@@ -20,6 +20,8 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'VIN must be exactly 17 characters' }, { status: 400 })
   }
 
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/i.test(vin)) return NextResponse.json({ error: 'VIN has invalid characters. Check the frame label.' }, { status: 400 })
+
   try {
     const response = await fetch(`${NHTSA_API_URL}/${vin}?format=json`)
 
@@ -35,6 +37,13 @@ export async function GET(request: Request): Promise<NextResponse> {
     }
 
     const yearStr = valueOrNull(result.ModelYear)
+    const errorCode = valueOrNull(result.ErrorCode)
+    if (errorCode && errorCode.split(',').some(code => code.trim() !== '0')) {
+      return NextResponse.json({ error: 'The US NHTSA database could not reliably decode this VIN. Check the VIN or choose your bike manually.' }, { status: 422 })
+    }
+    if (result.VehicleType?.toUpperCase() !== 'MOTORCYCLE' || !result.Make || !result.Model || !yearStr || !/^\d{4}$/.test(yearStr)) {
+      return NextResponse.json({ error: 'No reliable motorcycle match. Choose the exact make, model and year manually.' }, { status: 422 })
+    }
 
     const decoded: VinDecodedResult = {
       make: valueOrNull(result.Make),

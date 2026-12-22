@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { brakeState, brakeWires, type BrakeControls } from '@/lib/circuits/cb1000rBrake'
+import { brakeState, brakeWires, BRAKE_FAULTS, type BrakeFault, type BrakeControls } from '@/lib/circuits/cb1000rBrake'
 import { BrakeCircuitDiagram } from './BrakeCircuitDiagram'
 
 const LESSON = [
@@ -18,6 +18,7 @@ interface BrakeLightExplorerProps { initialMode?: 'learn' | 'explore' }
 
 export function BrakeLightExplorer({ initialMode = 'learn' }: BrakeLightExplorerProps) {
   const [mode, setMode] = useState<'learn' | 'explore'>(initialMode)
+  const [showFault, setShowFault] = useState(false)
   const [step, setStep] = useState(0)
   const [controls, setControls] = useState<BrakeControls>({ ignition: false, front: false, rear: false })
   const [selected, setSelected] = useState<string | null>(null)
@@ -28,7 +29,7 @@ export function BrakeLightExplorer({ initialMode = 'learn' }: BrakeLightExplorer
   const [zoom, setZoom] = useState(1)
   const [more, setMore] = useState(false)
   const [connections, setConnections] = useState(false)
-  const visibleControls: (keyof BrakeControls)[] = mode === 'explore' || step === 2 ? ['ignition', 'front', 'rear'] : step === 1 ? controls.rear ? ['ignition', 'front', 'rear'] : ['ignition', 'front'] : []
+  const visibleControls: ('ignition'|'front'|'rear')[] = mode === 'explore' || step === 2 ? ['ignition', 'front', 'rear'] : step === 1 ? controls.rear ? ['ignition', 'front', 'rear'] : ['ignition', 'front'] : []
   const state = brakeState(controls)
   const wire = brakeWires.find(item => item.id === selected)
 
@@ -42,7 +43,7 @@ export function BrakeLightExplorer({ initialMode = 'learn' }: BrakeLightExplorer
     <section className="space-y-5" aria-label="Brake-light circuit explorer">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-[13px] text-muted-foreground">CIRCUIT EXPLORER</p><h2 className="text-[24px] font-semibold tracking-tight">Why does the brake light turn on?</h2></div>
-        <SegmentedControl options={[{ value: 'learn', label: 'Teach me' }, { value: 'explore', label: 'Explore' }]} value={mode} onChange={setMode} className="shrink-0 whitespace-nowrap" aria-label="Learning mode" />
+        <SegmentedControl options={[{ value: 'learn', label: 'Teach me' }, { value: 'explore', label: 'Explore' }]} value={mode} onChange={next => {setMode(next);if(next==='learn'){setControls(prev=>({...prev,fault:'none'}));setShowFault(false)}}} className="shrink-0 whitespace-nowrap" aria-label="Learning mode" />
       </div>
       {mode === 'learn' && (
         <div className="rounded-[14px] bg-input p-4 space-y-3">
@@ -63,7 +64,14 @@ export function BrakeLightExplorer({ initialMode = 'learn' }: BrakeLightExplorer
           {id === 'ignition' ? 'Ignition' : id === 'front' ? 'Front brake' : 'Rear brake'}: {id === 'ignition' ? controls[id] ? 'on' : 'off' : controls[id] ? 'applied' : 'released'}
         </Button>)}
       </div>}
-      <p role="status" aria-label="Lamp state" className="font-semibold">Brake light {state.lampOn ? 'on' : 'off'} <span className="font-normal text-muted-foreground">· {controls.front ? 'Front switch closed' : 'Front switch open'} · {controls.rear ? 'Rear switch closed' : 'Rear switch open'}</span></p>
+      {mode === 'explore' && <div className="rounded-[14px] bg-input p-4 space-y-3">
+        <h3 className="text-[19px] font-semibold">Electrical Fault Lab</h3>
+        <p className="text-[15px] text-muted-foreground">Simulate a single open-circuit fault in this educational model. Predict which brake switch can light the lamp; test using the virtual controls above. This is not a measurement of a real motorcycle or an instruction to create a fault.</p>
+        <label className="block text-[15px] font-medium">Virtual fault<select className="mt-1 block w-full rounded-[12px] border border-separator bg-card p-2" value={controls.fault ?? 'none'} onChange={event=>{setControls(prev=>({...prev,fault:event.target.value as BrakeFault}));setShowFault(false)}}>{BRAKE_FAULTS.map(fault=><option key={fault.id} value={fault.id}>{fault.label}</option>)}</select></label>
+        <Button type="button" variant="outline" aria-expanded={showFault} onClick={()=>setShowFault(prev=>!prev)}>{showFault ? 'Hide explanation' : 'Explain this fault'}</Button>
+        {showFault && <p role="status">{BRAKE_FAULTS.find(f=>f.id===(controls.fault??'none'))?.explanation}</p>}
+      </div>}
+      <p role="status" aria-label="Lamp state" className="font-semibold">Brake light {state.lampOn ? 'on' : 'off'} <span className="font-normal text-muted-foreground">· {controls.front && controls.fault !== 'front-switch-open' ? 'Front switch closed' : 'Front switch open'} · {controls.rear && controls.fault !== 'rear-switch-open' ? 'Rear switch closed' : 'Rear switch open'}</span></p>
       <div className="overflow-auto rounded-[14px] border border-separator bg-card" tabIndex={0} aria-label="Scrollable wiring diagram">
         <div className={zoom === 2 ? view === 'teaching' ? 'w-[200%] min-w-[1400px]' : 'w-[200%] min-w-[1800px]' : 'w-full'}>
           {view === 'teaching' ? <BrakeCircuitDiagram controls={controls} selected={selected} onSelect={setSelected} showColours={showColours} /> : <Image src="/diagrams/honda-cb1000r-2008.png" alt="Honda CB1000R factory wiring diagram, manual page 22-3" width={4813} height={3293} className="h-auto min-w-[900px] w-full" unoptimized />}
@@ -99,7 +107,7 @@ export function BrakeLightExplorer({ initialMode = 'learn' }: BrakeLightExplorer
           {hint && <p className="text-[15px] text-muted-foreground">{LESSON[step].hint}</p>}
         </>}
         <p className="text-[13px] text-muted-foreground">Honda CB1000R / CB1000RA · 2008 manual · Brake-light subset shared by both factory sheets. CB1000RA includes ABS; the brake-light lesson applies to both variants.</p>
-      <p className="text-[13px] text-muted-foreground">{view === 'teaching' ? 'Blue dotted lines show completed paths, not measured voltage. A blue outline selects connected wire segments and stops at components. Small outlined boxes mark connector colour changes; arrows list the codes before and after them. Fuses and ground connections are assumed intact.' : 'Unchanged scan from the Honda service manual, page 22-3 (CB1000R). This full-bike reference is not interactive. Enlarging it cannot recover unreadable labels.'}</p>
+      <p className="text-[13px] text-muted-foreground">{view === 'teaching' ? 'Blue dotted lines show completed paths, not measured voltage. A blue outline selects connected wire segments and stops at components. Small outlined boxes mark connector colour changes; arrows list the codes before and after them. Fuses and ground connections are assumed intact unless a virtual fault is selected.' : 'Unchanged scan from the Honda service manual, page 22-3 (CB1000R). This full-bike reference is not interactive. Enlarging it cannot recover unreadable labels.'}</p>
         <p className="text-[13px] text-muted-foreground">Learning model only: the tail-light input, other fuse-box loads and the rest of the motorcycle are omitted. No physical connector pin numbers or orientation are inferred.</p>
       </div>}
       {(mode === 'explore' || more) && <div>

@@ -1,3 +1,7 @@
+'use client'
+
+import { useState } from 'react'
+import { matchesSymptom } from '@/lib/diagnosticScope'
 import Link from 'next/link'
 import { Zap, Cog, Fuel, Thermometer, CircleStop, ArrowUpDown, Wind, Power, Settings, Wrench } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +28,9 @@ const CATEGORY_CONFIG: Record<string, { icon: LucideIcon; label: string }> = {
 interface DiagnoseSymptomListProps {
   motorcycle: Motorcycle | null
   trees: DiagnosticTree[]
+  generalTrees?: DiagnosticTree[]
   bikeId: string
+  initialSymptom?: string
 }
 
 function capitalize(str: string): string {
@@ -58,8 +64,11 @@ const CATEGORY_TILE: Record<string, string> = {
   general: 'bg-[#8E8E93]',
 }
 
-export function DiagnoseSymptomList({ motorcycle, trees }: DiagnoseSymptomListProps) {
-  const grouped = groupTreesByCategory(trees)
+export function DiagnoseSymptomList({ motorcycle, trees, generalTrees = [], bikeId, initialSymptom = '' }: DiagnoseSymptomListProps) {
+  const [query, setQuery] = useState(initialSymptom)
+  const filtered = trees.filter(tree => matchesSymptom(tree, query))
+  const fallback = generalTrees.filter(tree => matchesSymptom(tree, query))
+  const grouped = groupTreesByCategory(filtered)
 
   return (
     <div className="space-y-6" style={{ animation: 'riseIn 0.4s ease-out both' }}>
@@ -77,22 +86,27 @@ export function DiagnoseSymptomList({ motorcycle, trees }: DiagnoseSymptomListPr
           ) : (
             <>
               <p className="text-[17px] font-semibold">General Guides</p>
-              <p className="text-[15px] text-muted-foreground">Universal troubleshooting for all motorcycles</p>
+              <p className="text-[15px] text-muted-foreground">General motorcycle and scooter troubleshooting</p>
             </>
           )}
         </div>
         <Button asChild variant="ghost" size="sm">
-          <Link href="/diagnose">Change</Link>
+          <Link href={query ? `/diagnose?symptom=${encodeURIComponent(query)}` : "/diagnose"}>Change</Link>
         </Button>
       </div>
 
       <div>
         <h2 className="mb-4 text-[22px] font-semibold tracking-[-0.02em]">What&apos;s the problem?</h2>
 
-        {trees.length === 0 ? (
+        <label className="mb-4 block text-[15px] font-medium">
+          Search symptoms
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="e.g. won't start, stalling, battery" className="mt-2 block w-full rounded-[14px] border border-separator bg-card p-3 text-foreground" />
+        </label>
+        {filtered.length === 0 ? (
           <div className="rounded-[20px] bg-card px-6 py-10 text-center shadow-card">
-            <p className="text-muted-foreground">No diagnostic guides found for this motorcycle</p>
-            <Link href="/diagnose" className="mt-2 inline-block text-[15px] text-link hover:underline">&larr; Back to bike selection</Link>
+            <p className="text-muted-foreground">{query ? 'No model-specific results for this symptom.' : motorcycle ? 'No model-specific diagnostic guides yet.' : 'No matching diagnostic guides.'}</p>
+            {fallback.length === 0 && <Link href="/diagnose?bike=general" className="mt-2 inline-block text-[15px] text-link hover:underline">Browse general guides</Link>}
+            {query && <button type="button" className="ml-3 text-link" onClick={() => setQuery('')}>Clear search</button>}
           </div>
         ) : (
           <div className="space-y-7">
@@ -132,6 +146,17 @@ export function DiagnoseSymptomList({ motorcycle, trees }: DiagnoseSymptomListPr
           </div>
         )}
       </div>
+      {motorcycle && fallback.length > 0 && (
+        <section aria-label="General guidance" className="space-y-3">
+          <h2 className="text-[22px] font-semibold">General guidance</h2>
+          <p className="text-[15px] text-muted-foreground">These guides are not specific to this model. Check that the component and procedure apply; use the correct manufacturer reference for specifications.</p>
+          <GroupedList>
+            {fallback.map(tree => (
+              <ListRow key={tree.id} href={`/diagnose/${tree.id}?bike=${encodeURIComponent(bikeId)}`} label={tree.title} subtitle={<span><span className="block">General guide · {tree.description}</span><TreeSkillFlag difficulty={tree.difficulty} /></span>} />
+            ))}
+          </GroupedList>
+        </section>
+      )}
     </div>
   )
 }

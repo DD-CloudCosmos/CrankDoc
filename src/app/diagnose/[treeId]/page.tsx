@@ -11,6 +11,7 @@ import type { Motorcycle, DiagnosticTree, DecisionTreeData } from '@/types/datab
 
 interface PageProps {
   params: Promise<{ treeId: string }>
+  searchParams?: Promise<{ bike?: string | string[] }>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -84,10 +85,11 @@ async function getMotorcycleName(motorcycleId: string): Promise<string | null> {
   }
 
   const motorcycle = data as Motorcycle
-  return `${motorcycle.make} ${motorcycle.model}`
+  const years = motorcycle.year_start ? motorcycle.year_end === motorcycle.year_start ? String(motorcycle.year_start) : `${motorcycle.year_start}–${motorcycle.year_end ?? 'present (catalogue)'}` : ''
+  return [`${motorcycle.make} ${motorcycle.model}`, motorcycle.generation || years].filter(Boolean).join(' · ')
 }
 
-export default async function DiagnoseTreePage({ params }: PageProps) {
+export default async function DiagnoseTreePage({ params, searchParams }: PageProps) {
   const { treeId } = await params
   const tree = await getTree(treeId)
 
@@ -95,24 +97,23 @@ export default async function DiagnoseTreePage({ params }: PageProps) {
     notFound()
   }
 
-  // Fetch motorcycle name if tree is linked to one
-  let motorcycleName: string | null = null
-  if (tree.motorcycle_id) {
-    motorcycleName = await getMotorcycleName(tree.motorcycle_id)
-  }
+  // A model-specific guide always retains its exact bike. A general guide
+  // may carry a selected bike for the job card, but is never reclassified.
+  const requestedBike = (await searchParams)?.bike
+  const contextBike = tree.motorcycle_id ?? (typeof requestedBike === 'string' ? requestedBike : null)
+  const motorcycleName = contextBike ? await getMotorcycleName(contextBike) : null
+  const bikeId = motorcycleName ? contextBike : null
 
   const treeData = tree.tree_data as unknown as DecisionTreeData
 
-  const backHref = tree.motorcycle_id
-    ? `/diagnose?bike=${tree.motorcycle_id}`
-    : '/diagnose'
+  const backHref = bikeId ? `/diagnose?bike=${encodeURIComponent(bikeId)}` : '/diagnose?bike=general'
 
   return (
     <PageContainer narrow>
-      <DiagnoseStepIndicator currentStep={3} bikeId={tree.motorcycle_id || undefined} />
+      <DiagnoseStepIndicator currentStep={3} bikeId={bikeId ?? 'general'} />
       <BackButton href={backHref} label="Symptoms" ariaLabel="Back to symptoms" />
       <PageHeader
-        eyebrow={motorcycleName ?? 'General guide'}
+        eyebrow={tree.motorcycle_id ? motorcycleName ?? 'Model-specific guide' : motorcycleName ? `${motorcycleName} · General guide` : 'General guide'}
         title={tree.title}
         subtitle={tree.description ?? undefined}
         className="mb-4 md:mb-5"
@@ -128,7 +129,8 @@ export default async function DiagnoseTreePage({ params }: PageProps) {
         )}
       </div>
 
-      <TreeWalker treeData={treeData} treeTitle={tree.title} showTitle={false} />
+      {!tree.motorcycle_id && <p className="mb-4 rounded-[14px] bg-caution-background p-3 text-[15px] text-caution-foreground">This is general troubleshooting, not an exact-model procedure. Confirm the components and manufacturer specifications before work.</p>}
+      <TreeWalker key={`${tree.id}:${bikeId ?? 'general'}`} treeData={treeData} treeTitle={tree.title} guideId={tree.id} bikeId={bikeId ?? undefined} bikeName={motorcycleName ?? undefined} showTitle={false} />
     </PageContainer>
   )
 }

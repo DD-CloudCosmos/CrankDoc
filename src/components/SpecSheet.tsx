@@ -47,7 +47,10 @@ function buildSections(motorcycle: Motorcycle): SpecSection[] {
 
   // Chassis section
   const chassisRows: SpecRow[] = []
-  if (motorcycle.dry_weight_kg !== null) chassisRows.push({ label: 'Dry Weight', value: `${motorcycle.dry_weight_kg} kg` })
+  if (motorcycle.dry_weight_kg !== null) {
+    const confirmedBMW = motorcycle.make === 'BMW' && motorcycle.model.replace(/\s/g, '') === 'R1250GS' && motorcycle.dry_weight_kg === 249
+    chassisRows.push({ label: confirmedBMW ? 'Kerb weight (BMW manual, 90% fuel)' : 'Recorded weight (verify wet/dry)', value: `${motorcycle.dry_weight_kg} kg` })
+  }
   if (motorcycle.tire_front) chassisRows.push({ label: 'Front Tire', value: motorcycle.tire_front })
   if (motorcycle.tire_rear) chassisRows.push({ label: 'Rear Tire', value: motorcycle.tire_rear })
   if (chassisRows.length > 0) sections.push({ title: 'Chassis', rows: chassisRows })

@@ -7,15 +7,19 @@ interface QuickPickBike {
   id: string
   make: string
   model: string
+  generation?: string | null
+  year_start?: number
+  year_end?: number | null
 }
 
 interface GarageQuickPicksProps {
   motorcycles: QuickPickBike[]
   treeCounts: Record<string, number>
+  symptomParam?: string
 }
 
 /** "Your Garage" shortcuts at the top of the Diagnose bike picker. */
-export function GarageQuickPicks({ motorcycles, treeCounts }: GarageQuickPicksProps) {
+export function GarageQuickPicks({ motorcycles, treeCounts, symptomParam = '' }: GarageQuickPicksProps) {
   const { garage } = useGarage()
   if (!garage) return null
 
@@ -27,9 +31,9 @@ export function GarageQuickPicks({ motorcycles, treeCounts }: GarageQuickPicksPr
       {myBikes.map((moto) => (
         <ListRow
           key={moto.id}
-          href={`/diagnose?bike=${moto.id}`}
-          label={`${moto.make} ${moto.model}`}
-          subtitle={treeCounts[moto.id] ? `${treeCounts[moto.id]} guides` : 'No guides yet'}
+          href={`/diagnose?bike=${moto.id}${symptomParam}`}
+          label={`${moto.make} ${moto.model}${moto.generation ? ` · ${moto.generation}` : moto.year_start ? ` · ${moto.year_start}–${moto.year_end ?? "present (catalogue)"}` : ""}`}
+          subtitle={treeCounts[moto.id] ? `${treeCounts[moto.id]} guides` : 'Explore general guidance'}
         />
       ))}
     </GroupedList>

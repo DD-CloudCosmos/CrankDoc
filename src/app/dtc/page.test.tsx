@@ -17,7 +17,7 @@ describe('DtcPage', () => {
 
   it('renders the page description with catalogue counts', async () => {
     render(await DtcPage({}))
-    expect(screen.getByText(/look up 664 motorcycle fault codes from 11 manufacturers/i)).toBeInTheDocument()
+    expect(screen.getByText(/look up 664 motorcycle fault-code entries from 11 manufacturers/i)).toBeInTheDocument()
   })
 
   it('renders the DtcCodeList component without a query by default', async () => {
