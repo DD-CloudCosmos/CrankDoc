@@ -7,6 +7,7 @@ it('shows the bike reference and both correctly labelled factory diagrams', asyn
   const user = userEvent.setup()
   render(<Page />)
   expect(screen.getByRole('heading', { name: 'Honda CB1000R' })).toBeInTheDocument()
+  expect(screen.getByRole('link', {name:'Workshop card'})).toHaveAttribute('href','/workshop/honda-cb1000r-2008')
   expect(screen.getByText(/Includes CB1000R and CB1000RA/)).toBeInTheDocument()
   await user.click(screen.getByRole('tab', { name: 'Wiring' }))
   expect(screen.getByAltText('CB1000R - non-ABS (22-3)')).toBeInTheDocument()

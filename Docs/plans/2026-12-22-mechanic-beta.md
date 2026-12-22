@@ -15,3 +15,7 @@ Goal: establish whether a working diagnosis case saves useful time, not whether 
 - At least three identify one concrete avoided step or lookup, with before/after time estimate and caveats.
 - Any safety or mechanical data discrepancy blocks release of affected content until checked against manufacturer reference and a qualified mechanic.
 - Record what users actually do and say, not only numerical satisfaction. No production changes or promises without approved launch plan.
+
+## Phase 2 follow-up: task evidence
+
+Give the same synthetic case to five testers. Test local resume in the same browser and exported text/photo handoff to another mechanic; a shared guide URL alone does not carry the case and there is one saved case per selected guide and model. Ask whether several physical bikes of the same model or cross-device use would block their work. Also time finding correct cold-tyre/engine-oil reference for an exact 2008 CB1000R or 2023 CB650RA, and show a fictional roadside critical-fault scenario. The participant should recognize that the triage never clears a bike to ride. Do not recruit or collect actual customer data until David authorizes beta outreach.

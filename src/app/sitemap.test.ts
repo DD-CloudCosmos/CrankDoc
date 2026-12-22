@@ -14,6 +14,8 @@ describe('sitemap', () => {
 
     expect(urls).toContain('https://crankdoc.vercel.app')
     expect(urls).toContain('https://crankdoc.vercel.app/diagnose')
+    expect(urls).toContain('https://crankdoc.vercel.app/roadside')
+    expect(urls).toContain('https://crankdoc.vercel.app/workshop/honda-cb650ra-2023')
     expect(urls).toContain('https://crankdoc.vercel.app/bikes')
     expect(urls).toContain('https://crankdoc.vercel.app/dtc')
     expect(urls).toContain('https://crankdoc.vercel.app/vin')

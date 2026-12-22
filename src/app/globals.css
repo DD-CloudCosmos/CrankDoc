@@ -167,3 +167,14 @@ body {
 .wire-black { stroke: #181818; }
 .wire-green { stroke: #16833c; }
 .wire-yellow { stroke: #f2cc21; }
+
+@media print {
+  body:has([aria-label="Workshop card"]) { background: white !important; color: black !important; }
+  body:has([aria-label="Workshop card"]) header:has(nav[aria-label="Primary"]),
+  body:has([aria-label="Workshop card"]) nav[aria-label="Tabs"],
+  body:has([aria-label="Workshop card"]) > [role="status"],
+  body:has([aria-label="Workshop card"]) > div:has(> div > p):not(:has(main)) { display: none !important; }
+  body:has([aria-label="Workshop card"]) main { padding: 0 !important; }
+  [aria-label="Workshop card"], [aria-label="Workshop card"] * { color: black !important; border-color: #bbb !important; }
+  [aria-label="Workshop card"] { background: white !important; }
+}
