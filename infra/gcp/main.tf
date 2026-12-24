@@ -127,7 +127,7 @@ locals {
     "run.googleapis.com", "artifactregistry.googleapis.com", "storage.googleapis.com",
     "iam.googleapis.com", "identitytoolkit.googleapis.com", "secretmanager.googleapis.com",
     "firebase.googleapis.com", "apikeys.googleapis.com",
-    "cloudbuild.googleapis.com", "logging.googleapis.com",
+    "cloudbuild.googleapis.com", "logging.googleapis.com", "iap.googleapis.com",
   ])
 }
 
@@ -311,6 +311,7 @@ resource "google_cloud_run_v2_service" "app" {
   location            = local.region
   deletion_protection = true
   ingress             = "INGRESS_TRAFFIC_ALL"
+  iap_enabled         = var.environment == "staging" && each.key == "public" && var.staging_browser_qa_enabled
   template {
     service_account                  = google_service_account.runtime[each.key].email
     execution_environment            = "EXECUTION_ENVIRONMENT_GEN2"

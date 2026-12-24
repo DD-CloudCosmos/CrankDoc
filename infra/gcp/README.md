@@ -38,3 +38,12 @@ Do not enable Apple until its verified external provider configuration exists.
 Keep `native_registration_enabled=false` until the release is approved after hosted
 sign-in, isolated account records, sign-out and recovery are tested. Staging is not
 production and no production DNS/traffic switches are implicit in a staging plan.
+
+For an organization-internal browser QA link, direct Cloud Run IAP can be
+explicitly enabled with `staging_browser_qa_enabled=true` on the staging web
+workload, using the Google-managed IAP client and the approved QA principal list.
+No external load balancer, anonymous invocation, or admin-workload public access
+is needed. Perform ordinary CLI invocation tests before enabling IAP; it uses a
+different identity audience. Verify Google IAP grants only approved identities and
+anonymous access redirects to IAP rather than reaching the container. Continue to
+require the app's separate Firebase session for private garage data.
