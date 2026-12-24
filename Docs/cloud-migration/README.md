@@ -1,6 +1,6 @@
 # CrankDoc — full Google Cloud migration
 
-**Status: migration candidate, not deployed.** On 24 December 2026 David explicitly chose to move **all** of CrankDoc, including authentication, storage and data, to Google Cloud; do not activate the old Supabase account release. Keep the existing production Vercel deployment and the original Supabase project operational until the new stack is verified. Do not incur charges or alter DNS until the project, region, pricing and cutover plan are approved. No source credentials or private document content belong in this repository.
+**Status: isolated Google Cloud staging deployed; production migration not yet cut over.** On 24 December 2026 David explicitly chose to move **all** of CrankDoc, including authentication, storage and data, to Google Cloud; do not activate the old Supabase account release. Keep the existing production Vercel deployment and the original Supabase project operational until the new stack is verified. Do not incur charges or alter DNS until the project, region, pricing and cutover plan are approved. No source credentials or private document content belong in this repository.
 
 ## 1. Target architecture
 
@@ -131,3 +131,21 @@ for legacy recovery; do not run them against the native environment.
 - The private input bucket expires reviewed inputs after seven days;
   preserve approved manifests and checksums in the release record separately.
   Production provisioning requires separate approval and a native target guard.
+
+
+### Reproducible staging-only container submission
+
+`scripts/cloud-migration/submit-native-stage-build.py` submits a reviewed exact
+Git tree/commit to the existing native Cloud Build identity, using explicit
+project/account, file allowlists, an immutable artifact tag and exact private
+source generation. It deliberately refuses production, does not change IAM,
+and never deploys. Invoke with `--project crankdoc-staging-... --account
+<approved-user> --tree <40-character-sha> --kind crankdoc|maintenance|reference`.
+For the web build only, provide a temporary JSON via `--public-config` with
+`SITE_URL`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, and `FIREBASE_APP_ID`
+(the non-secret Firebase browser config, not an admin or provider secret).
+Use the reported build ID to verify SUCCESS and obtain the image digest;
+review a Terraform plan before applying the immutable digest. Operator builds
+take no browser configuration. Source uploads have a one-day lifecycle.
+GitHub Actions remains the source/PR test gate. Future CI federation and
+production deployment require separately scoped, approved identities.

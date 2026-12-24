@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Build a reviewed Git tree on isolated GCP staging, never deploy or modify IAM."""
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import tempfile
+import urllib.request
+from pathlib import Path
+
+PATHS = {
+    "crankdoc": ["Dockerfile.gcp", ".dockerignore", "package.json", "package-lock.json",
+                 "next.config.ts", "tsconfig.json", "postcss.config.mjs", "src", "public", "data"],
+    "maintenance": ["Dockerfile.maintenance", "Dockerfile.maintenance.dockerignore", "package.json",
+                    "package-lock.json", "tsconfig.json", "tsconfig.maintenance.json",
+                    "scripts/native-maintenance", "scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql", "src/lib/rag"],
+    "reference": ["Dockerfile.reference", "Dockerfile.reference.dockerignore", "package.json",
+                  "package-lock.json", "tsconfig.json", "tsconfig.reference.json", "scripts/native-reference"],
+}
+public_keys = ("SITE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_APP_ID")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--project", required=True)
+parser.add_argument("--account", required=True)
+parser.add_argument("--tree", required=True, help="exact reviewed 40-character Git commit or tree SHA")
+parser.add_argument("--kind", choices=PATHS, required=True)
+parser.add_argument("--public-config", type=Path, help="JSON with only the four public browser settings")
+args = parser.parse_args()
+if not re.fullmatch(r"crankdoc-staging-[a-z0-9-]{1,14}", args.project) or not re.fullmatch(r"[a-f0-9]{40}", args.tree):
+    parser.error("Exact staging project and reviewed Git object required; production is intentionally unavailable")
+if not re.fullmatch(r"[^\s@]+@[^\s@]+", args.account):
+    parser.error("Specify an explicit Google account")
+project, kind = args.project, args.kind
+gcloud = ["gcloud", f"--project={project}", f"--account={args.account}", "--impersonate-service-account=", "--quiet"]
+tree = subprocess.check_output(["git", "rev-parse", "--verify", args.tree + "^{tree}"], text=True).strip()
+if not re.fullmatch(r"[a-f0-9]{40}", tree):
+    parser.error("Invalid tree")
+source = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", tree, "--", *PATHS[kind]], text=True).splitlines()
+if not source or any(re.search(r"(^|/)(\.env[^/]*|[^/]*\.pem|[^/]*\.key|[^/]*\.tfstate[^/]*|[^/]*credentials[^/]*\.json|[^/]*service-account[^/]*\.json)$", x, re.I) for x in source):
+    parser.error("Unexpected private or credential-like file in build scope")
+tag = f"europe-west1-docker.pkg.dev/{project}/crankdoc/{kind}:{tree[:12]}-stage"
+dockerfile = "Dockerfile.gcp" if kind == "crankdoc" else f"Dockerfile.{kind}"
+docker_args = ["build", "-f", dockerfile, "-t", tag]
+if kind == "crankdoc":
+    if args.public_config is None:
+        parser.error("Web builds require an explicit public browser-config JSON")
+    cfg = json.loads(args.public_config.read_text())
+    if not isinstance(cfg, dict) or set(cfg) != set(public_keys) or any(not isinstance(v, str) or not v or len(v)>300 or "\n" in v for v in cfg.values()):
+        parser.error("Only exact nonsecret public browser config keys accepted")
+    if not re.fullmatch(r"https://crankdoc-web-[0-9]+\.europe-west1\.run\.app", cfg["SITE_URL"]):
+        parser.error("Expected staging Cloud Run origin")
+    if cfg["FIREBASE_AUTH_DOMAIN"] != cfg["SITE_URL"].removeprefix("https://"):
+        parser.error("Expected matching same-origin Firebase auth helper")
+    cfg.update(FIREBASE_PROJECT_ID=project, CRANKDOC_ENVIRONMENT="staging")
+    for k, v in cfg.items():
+        docker_args += ["--build-arg", f"NEXT_PUBLIC_{k}={v}"]
+elif args.public_config is not None:
+    parser.error("Operator image builds never receive browser config")
+docker_args.append(".")
+# Use exact source generation in the request, private one-day input bucket.
+with tempfile.TemporaryDirectory(prefix="crankdoc-native-build-") as tmp:
+    archive = Path(tmp) / "source.tgz"
+    with archive.open("wb") as file:
+        subprocess.run(["git", "archive", "--format=tar.gz", tree, *PATHS[kind]], stdout=file, check=True)
+    checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+    object_name = f"source/{tree[:12]}-{kind}-{checksum[:12]}.tgz"
+    object_url = f"gs://{project}-build-input/{object_name}"
+    subprocess.run([*gcloud, "storage", "cp", str(archive), object_url, "--if-generation-match=0"], check=True)
+    generation = subprocess.check_output([*gcloud, "storage", "objects", "describe", object_url, "--format=value(generation)"], text=True).strip()
+    if not generation.isdigit():
+        parser.error("Cannot pin the source generation")
+    body = {"source":{"storageSource":{"bucket":project+"-build-input","object":object_name,"generation":generation}},
+            "steps":[{"name":"gcr.io/cloud-builders/docker","args":docker_args}], "images":[tag],
+            "serviceAccount":f"projects/{project}/serviceAccounts/crankdoc-build@{project}.iam.gserviceaccount.com",
+            "options":{"logging":"CLOUD_LOGGING_ONLY"},"timeout":"1200s"}
+    token = subprocess.check_output([*gcloud, "auth", "print-access-token"], text=True).strip()
+    request = urllib.request.Request(f"https://cloudbuild.googleapis.com/v1/projects/{project}/locations/europe-west1/builds",
+        data=json.dumps(body).encode(), headers={"Authorization":"Bearer "+token,"Content-Type":"application/json","X-Goog-User-Project":project}, method="POST")
+    with urllib.request.urlopen(request) as response:
+        build = json.load(response)["metadata"]["build"]
+    print(json.dumps({"tree":tree,"archiveSha256":checksum,"generation":generation,"buildId":build["id"],"status":build["status"],"tag":tag}))
