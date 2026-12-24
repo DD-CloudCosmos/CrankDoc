@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { buildJobReport, jobKey, newJob, restoreJob, type JobOutcome } from '@/lib/diagnosticJob'
+import { buildJobReport, jobKey, newJob, restoreJob, type GuideScope, type JobOutcome } from '@/lib/diagnosticJob'
 import { Button } from '@/components/ui/button'
 import { GroupedList, ListRow } from '@/components/ui/grouped-list'
 import { SafetyBadge } from '@/components/SafetyBadge'
@@ -15,6 +15,7 @@ interface TreeWalkerProps {
   /** Hide the title when the page already shows it as its h1 */
   showTitle?: boolean
   guideId?: string
+  guideScope?: GuideScope
   bikeId?: string
   bikeName?: string
 }
@@ -27,7 +28,7 @@ function answerText(from: DecisionTreeNode | undefined, toId: string): string | 
   return from.text
 }
 
-export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, bikeId, bikeName }: TreeWalkerProps) {
+export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, guideScope = 'unknown', bikeId, bikeName }: TreeWalkerProps) {
   const key = guideId ? jobKey(guideId, bikeId) : null
   const [job, setJob] = useState(() => newJob(treeData))
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
@@ -109,7 +110,7 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, bik
     finally { setPhotoBusy(false) }
   }
   function downloadPhoto() { if (job.photo) { const a=document.createElement('a');a.href=job.photo;a.download='crankdoc-job-photo.jpg';a.click() } }
-  function exportReport() { downloadText(buildJobReport(job, treeData, treeTitle, bikeName), 'crankdoc-diagnostic-job.txt') }
+  function exportReport() { downloadText(buildJobReport(job, treeData, treeTitle, guideScope, bikeName), 'crankdoc-diagnostic-job.txt') }
   function downloadOldJob() { if (key) { try { const raw=localStorage.getItem(key); if(raw) downloadText(raw,'crankdoc-prior-job.json') } catch {setStorageError(true)} } }
   if (key && loadedKey !== key) return <p role="status">Loading diagnostic job…</p>
   if (resumeWarning) return <div className="space-y-3 rounded-[14px] bg-caution-background p-4"><p>This guide has changed or the saved path is invalid. The old job is not being reused or overwritten automatically. Start a new job on the current guide to continue.</p><Button onClick={downloadOldJob} variant="outline">Download prior saved job</Button><Button onClick={restart}>Start a new job (replace old saved session)</Button></div>
