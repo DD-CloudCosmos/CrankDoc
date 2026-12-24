@@ -5,6 +5,10 @@ terraform {
       source  = "hashicorp/google"
       version = "7.32.0"
     }
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "7.32.0"
+    }
   }
 }
 
@@ -82,7 +86,33 @@ variable "allow_public_invocation" {
   default     = false
 }
 variable "native_accounts_enabled" {
-  description = "Keep disabled until hosted identity, owner isolation, reset and sync tests pass."
+  description = "Enable verified sessions for pre-provisioned QA identities; independent of public signup."
+  type        = bool
+  default     = false
+}
+
+
+variable "native_registration_enabled" {
+  description = "Allow self-service account signup only after hosted tests and release approval."
+  type        = bool
+  default     = false
+}
+variable "native_google_enabled" {
+  description = "Expose Google sign-in only after verified provider configuration."
+  type        = bool
+  default     = false
+}
+variable "native_apple_enabled" {
+  description = "Expose Apple sign-in only after verified provider configuration."
+  type        = bool
+  default     = false
+}
+variable "native_oauth_helper_enabled" {
+  type    = bool
+  default = false
+}
+variable "native_admin_iam_verified" {
+  description = "Enable private admin UI only after access and workload isolation checks."
   type        = bool
   default     = false
 }
@@ -96,6 +126,8 @@ locals {
     "compute.googleapis.com", "servicenetworking.googleapis.com", "sqladmin.googleapis.com",
     "run.googleapis.com", "artifactregistry.googleapis.com", "storage.googleapis.com",
     "iam.googleapis.com", "identitytoolkit.googleapis.com", "secretmanager.googleapis.com",
+    "firebase.googleapis.com", "apikeys.googleapis.com",
+    "cloudbuild.googleapis.com", "logging.googleapis.com",
   ])
 }
 
@@ -249,7 +281,7 @@ resource "google_project_iam_member" "identity_verify" {
 }
 resource "google_identity_platform_config" "identity" {
   project            = var.project_id
-  authorized_domains = [local.host]
+  authorized_domains = [local.host, "${var.project_id}.firebaseapp.com"]
   sign_in {
     allow_duplicate_emails = false
     anonymous {
@@ -265,7 +297,7 @@ resource "google_identity_platform_config" "identity" {
   }
   client {
     permissions {
-      disabled_user_signup = !var.native_accounts_enabled
+      disabled_user_signup = !var.native_registration_enabled
     }
   }
   depends_on = [google_project_service.required]
@@ -307,15 +339,20 @@ resource "google_cloud_run_v2_service" "app" {
       }
       dynamic "env" {
         for_each = {
-          CRANKDOC_GCP_WORKLOAD         = each.key
-          CRANKDOC_GCP_PROJECT_ID       = var.project_id
-          CRANKDOC_GCP_DATABASE_ENABLED = "true"
-          CRANKDOC_GCP_STORAGE_ENABLED  = "true"
-          CRANKDOC_CLOUD_SQL_INSTANCE   = google_sql_database_instance.postgres.connection_name
-          CRANKDOC_CLOUD_SQL_DATABASE   = google_sql_database.app.name
-          CRANKDOC_CLOUD_SQL_IAM_USER   = google_sql_user.runtime[each.key].name
-          CRANKDOC_GCP_AUTH_ENABLED     = each.key == "public" && var.native_accounts_enabled ? "true" : "false"
-          CRANKDOC_GCP_SITE_URL         = var.approved_frontend_origin
+          CRANKDOC_GCP_WORKLOAD             = each.key
+          CRANKDOC_GCP_PROJECT_ID           = var.project_id
+          CRANKDOC_GCP_DATABASE_ENABLED     = "true"
+          CRANKDOC_GCP_STORAGE_ENABLED      = "true"
+          CRANKDOC_CLOUD_SQL_INSTANCE       = google_sql_database_instance.postgres.connection_name
+          CRANKDOC_CLOUD_SQL_DATABASE       = google_sql_database.app.name
+          CRANKDOC_CLOUD_SQL_IAM_USER       = google_sql_user.runtime[each.key].name
+          CRANKDOC_GCP_AUTH_ENABLED         = each.key == "public" && var.native_accounts_enabled ? "true" : "false"
+          CRANKDOC_GCP_REGISTRATION_ENABLED = each.key == "public" && var.native_registration_enabled ? "true" : "false"
+          CRANKDOC_GCP_OAUTH_HELPER_ENABLED = each.key == "public" && var.native_oauth_helper_enabled ? "true" : "false"
+          CRANKDOC_GCP_GOOGLE_ENABLED       = each.key == "public" && var.native_google_enabled ? "true" : "false"
+          CRANKDOC_GCP_APPLE_ENABLED        = each.key == "public" && var.native_apple_enabled ? "true" : "false"
+          CRANKDOC_GCP_ADMIN_IAM_VERIFIED   = each.key == "private-admin" && var.native_admin_iam_verified ? "true" : "false"
+          CRANKDOC_GCP_SITE_URL             = var.approved_frontend_origin
         }
         content {
           name  = env.key
@@ -332,6 +369,10 @@ resource "google_cloud_run_v2_service" "app" {
     precondition {
       condition     = can(regex("@sha256:[a-f0-9]{64}$", var.app_image)) && length(var.approved_qa_or_admin_members) > 0
       error_message = "Supply reviewed immutable container digest and authorized QA/admin invokers."
+    }
+    precondition {
+      condition     = (!var.native_registration_enabled || var.native_accounts_enabled) && (!var.native_oauth_helper_enabled || var.native_accounts_enabled) && (!(var.native_google_enabled || var.native_apple_enabled) || var.native_oauth_helper_enabled)
+      error_message = "Signup and OAuth require native sessions; providers require the same-origin helper."
     }
   }
 }

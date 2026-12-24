@@ -11,3 +11,30 @@ OAuth redirects on mobile require same-origin Firebase /__/auth/ helpers (offici
 Don't use this candidate to provision real resources before the full native app passes tests and the owner approves. Avoid using terraform destroy against a live environment.
 
 Local validation: Terraform 1.12.2 checksum verified, fmt succeeded, pinned google v7.32.0 provider downloaded and lockfile generated. Provider schema validation could not run because its executable failed to negotiate the sandboxed plugin handshake. No plan, remote state or resource apply performed. Repeat validate on an authorized GCP workstation before planning.
+
+### Native Firebase and controlled staging validation
+
+The web application accepts a browser-restricted Firebase configuration, not a
+server service-account key. The Firebase project, restricted browser key and web
+app are managed by Terraform. OAuth providers must be enabled deliberately in the
+correct isolated Firebase project with approved consent branding and exact domain;
+provider secrets remain managed by Google and must never be copied into source.
+
+Use the isolated Cloud Build identity from `build.tf` and a private build input
+bucket with the `cloudbuild.gcp.yaml` template. Supply substitutions for the
+immutable candidate image tag, exact HTTPS site URL/host, Firebase web app ID,
+restricted browser API key and environment. The build request must use the
+project-specific builder account; pin the resulting SHA-256 digest in Terraform.
+Submit only reviewed application source; do not include migration exports,
+Terraform state, `.env`, or credentials. The public browser key is not a server
+credential and must be restricted to the two identity APIs and approved referrers.
+
+First deploy both workloads with public invocation and native sessions disabled.
+Confirm readiness and identity-scoped IAM; verify actual catalogue and reference
+bytes, and refusal of private manual URLs. For private QA enable native sessions,
+Google and the same-origin OAuth helper independently from self-service registration.
+Only after checking that the admin service is private may its admin flag be enabled.
+Do not enable Apple until its verified external provider configuration exists.
+Keep `native_registration_enabled=false` until the release is approved after hosted
+sign-in, isolated account records, sign-out and recovery are tested. Staging is not
+production and no production DNS/traffic switches are implicit in a staging plan.

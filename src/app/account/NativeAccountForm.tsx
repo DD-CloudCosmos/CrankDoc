@@ -18,7 +18,7 @@ const messageForError=(error:unknown)=>{
   // Avoid exposing provider tokens, email existence or internal diagnostics.
   return 'Could not complete sign-in. Check your details or try again.'
 }
-export function NativeAccountForm({signedIn,emailAddress,next,providers}:{signedIn:boolean;emailAddress?:string;next:string;providers:Provider[]}){
+export function NativeAccountForm({signedIn,emailAddress,next,providers,registrationEnabled=false}:{signedIn:boolean;emailAddress?:string;next:string;providers:Provider[];registrationEnabled?:boolean}){
   const [mode,setMode]=useState<Mode>('sign-in')
   const [email,setEmail]=useState('')
   const [password,setPassword]=useState('')
@@ -32,11 +32,11 @@ export function NativeAccountForm({signedIn,emailAddress,next,providers}:{signed
     void finishNativeOAuth().then(result=>{if(active&&result)replaceDocument(next)}).catch(e=>{if(active)setError(messageForError(e))})
     return()=>{active=false}
   },[next,signedIn,providers.length])
-  function switchMode(value:Mode){setMode(value);setPassword('');setVisible(false);setError('');setMessage('')}
+  function switchMode(value:Mode){if(value==='register'&&!registrationEnabled)return;setMode(value);setPassword('');setVisible(false);setError('');setMessage('')}
   async function submit(event:FormEvent){
     event.preventDefault();setBusy(true);setError('');setMessage('')
     try{
-      if(mode==='register'){await nativeEmailRegistration(email,password);setPassword('');setMessage('Check your email to confirm your new account.')}
+      if(mode==='register'){if(!registrationEnabled)throw new Error('Registration is disabled');await nativeEmailRegistration(email,password);setPassword('');setMessage('Check your email to confirm your new account.')}
       else if(mode==='recover'){await nativePasswordRecovery(email);setMessage('If an account uses that email, a recovery link has been requested.')}
       else{await nativeEmailSignIn(email,password);setPassword('');replaceDocument(next)}
     }catch(error){setError(messageForError(error))}
@@ -69,7 +69,7 @@ export function NativeAccountForm({signedIn,emailAddress,next,providers}:{signed
         {mode!=='recover'&&<label className="block font-medium text-[15px]">Password<div className="relative mt-2"><Input value={password} onChange={event=>setPassword(event.target.value)} type={visible?'text':'password'} required minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} className="h-12 pr-12"/><button type="button" aria-label={visible?'Hide password':'Show password'} className="absolute right-0 top-0 h-12 w-12 grid place-items-center text-muted-foreground" onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button></div></label>}
         {mode==='sign-in'&&<button type="button" className="min-h-11 text-[14px] text-link" onClick={()=>switchMode('recover')}>Forgot password?</button>}
         <Button type="submit" className="w-full h-14 justify-between" disabled={busy}>{busy?'Please wait…':mode==='register'?'Create account':mode==='recover'?'Send recovery link':'Sign in'}<ArrowRight aria-hidden/></Button>
-        <button type="button" className="min-h-11 w-full text-center text-sm text-link" onClick={()=>switchMode(mode==='sign-in'?'register':'sign-in')}>{mode==='sign-in'?'Create an account':'Back to sign in'}</button>
+        {(registrationEnabled||mode!=='sign-in')&&<button type="button" className="min-h-11 w-full text-center text-sm text-link" onClick={()=>switchMode(mode==='sign-in'?'register':'sign-in')}>{mode==='sign-in'?'Create an account':'Back to sign in'}</button>}
       </form>
       </>}
   </section>

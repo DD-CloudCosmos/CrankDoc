@@ -12,7 +12,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!applicationAccountsAvailable()) return <div className="mx-auto max-w-[500px] px-4 py-8"><section className="rounded-[20px] bg-card p-5 shadow-card"><h1 className="text-2xl font-semibold">Private workspace</h1><p className="mt-2 text-muted-foreground">{ACCOUNT_UNAVAILABLE}</p><Link className="mt-3 inline-flex min-h-11 items-center text-link" href="/workspace">Open guest workspace</Link></section></div>
   const [account, params] = await Promise.all([getAppAccount(), searchParams])
   return <div className="mx-auto max-w-[500px] px-4 py-6 sm:py-12">
-    {nativeReferenceEnabled()?<NativeAccountForm signedIn={Boolean(account)} emailAddress={account?.email} next={safeReturnPath(params.next??null)} providers={[
+    {nativeReferenceEnabled()?<NativeAccountForm signedIn={Boolean(account)} emailAddress={account?.email} next={safeReturnPath(params.next??null)} registrationEnabled={process.env.CRANKDOC_GCP_REGISTRATION_ENABLED==='true'} providers={[
       ...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_GOOGLE_ENABLED==='true'?['google' as const]:[]),
       ...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_APPLE_ENABLED==='true'?['apple' as const]:[])
     ]}/>:<AccountForm signedIn={Boolean(account)} emailAddress={account?.email || undefined} next={safeReturnPath(params.next ?? null)} invalidLink={params.error === 'invalid-link'} />}
