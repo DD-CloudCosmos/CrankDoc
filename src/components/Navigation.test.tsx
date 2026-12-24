@@ -35,12 +35,12 @@ function getDesktopNav() {
 
 describe('Navigation', () => {
   beforeEach(() => {
-    mockPathname.mockReturnValue('/')
+    mockPathname.mockReturnValue('/workspace')
   })
 
   it('renders the logo linking home', () => {
     render(<Navigation />)
-    expect(screen.getByRole('link', { name: 'CrankDoc home' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'CrankDoc home' })).toHaveAttribute('href', '/workspace')
   })
 
   it('renders primary desktop links and secondary tools behind More', () => {
@@ -57,7 +57,7 @@ describe('Navigation', () => {
   it('renders four tabs plus More in the mobile tab bar', () => {
     render(<Navigation />)
     const tabs = getTabBar()
-    for (const name of ['Home', 'Diagnose', 'Bikes', 'Codes']) {
+    for (const name of ['Home', 'Diagnose', 'Bikes', 'Garage']) {
       expect(within(tabs).getByRole('link', { name })).toBeInTheDocument()
     }
     expect(within(tabs).getByLabelText('More navigation')).toBeInTheDocument()
@@ -158,4 +158,17 @@ describe('Navigation', () => {
     fireEvent.click(screen.getByLabelText('Open search'))
     expect(more).toHaveAttribute('aria-expanded', 'false')
   })
+})
+
+it('renders a minimal public header without app tabs on the splash', () => {
+  mockPathname.mockReturnValue('/')
+  render(<Navigation />)
+  expect(screen.getByRole('link',{name:'Sign in'})).toHaveAttribute('href','/account')
+  expect(screen.queryByRole('navigation',{name:'Tabs'})).not.toBeInTheDocument()
+})
+it('uses the private diagnostic picker when in a signed-in workspace',()=>{
+  mockPathname.mockReturnValue('/garage')
+  render(<Navigation />)
+  expect(within(getTabBar()).getByRole('link',{name:'Diagnose'})).toHaveAttribute('href','/garage/diagnose')
+  expect(within(getTabBar()).getByRole('link',{name:'Home'})).toHaveAttribute('aria-current','page')
 })

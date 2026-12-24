@@ -78,6 +78,6 @@ export function buildJobReport(job: DiagnosticJob, data: DecisionTreeData, title
       if (node.action) lines.push(`   Suggested next action (not independently confirmed): ${node.action}`)
     }
   })
-  lines.push('', `Rider-reported outcome: ${job.outcome === 'resolved' ? 'Rider reports issue resolved' : job.outcome === 'needs-mechanic' ? 'Needs professional assessment' : 'Not confirmed'}`, job.outcomeNote, job.photo ? 'A local photo is attached to this job; download it separately from CrankDoc.' : '', '', 'This is a user-recorded troubleshooting log, not a certified diagnosis or assessment of roadworthiness. Verify all readings, model-specific specifications and procedures with a qualified mechanic.')
+  lines.push('', `Rider-reported outcome: ${job.outcome === 'resolved' ? 'Rider reports issue resolved' : job.outcome === 'needs-mechanic' ? 'Needs professional assessment' : 'Not confirmed'}`, job.outcomeNote, job.photo ? 'A photo is attached to this job; download it separately from CrankDoc.' : '', '', 'This is a user-recorded troubleshooting log, not a certified diagnosis or assessment of roadworthiness. Verify all readings, model-specific specifications and procedures with a qualified mechanic.')
   return lines.join('\n')
 }
