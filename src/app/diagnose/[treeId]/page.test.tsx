@@ -151,6 +151,7 @@ describe('DiagnoseTreePage', () => {
     vi.useFakeTimers()
     try {
       render(await DiagnoseTreePage({ params: Promise.resolve({ treeId: tree.id }), searchParams: Promise.resolve({ bike }) }))
+      fireEvent.click(screen.getByText('Diagnostic job card').closest('summary')!)
       fireEvent.click(screen.getByRole('button', { name: 'Export job report' }))
       expect(click).toHaveBeenCalledOnce()
       expect(report.mock.results[0]?.value).toContain(`Guide scope: ${scope}`)

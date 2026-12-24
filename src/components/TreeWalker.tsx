@@ -64,6 +64,14 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, gui
   const currentNodeId = history[history.length - 1]
   const currentNode = findNode(currentNodeId)
   const stepNumber = history.length
+  const stepRef = useRef<HTMLDivElement>(null)
+  const priorStep = useRef(currentNodeId)
+  useEffect(() => {
+    if (priorStep.current !== currentNodeId && (!key || loadedKey === key)) {
+      stepRef.current?.focus()
+    }
+    priorStep.current = currentNodeId
+  }, [currentNodeId, key, loadedKey])
 
   function navigateTo(nodeId: string) {
     setJob(prev => ({ ...prev, history: [...prev.history, nodeId], outcome: 'unconfirmed', outcomeNote: '', updatedAt: new Date().toISOString() }))
@@ -133,9 +141,9 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, gui
     .filter((text): text is string => Boolean(text))
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div ref={stepRef} tabIndex={-1} className="flex scroll-mt-16 items-start justify-between gap-3 focus:outline-none">
         <div>
           {showTitle && <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{treeTitle}</h2>}
           <p className="mt-1 text-[15px] text-muted-foreground" aria-live="polite">
@@ -144,19 +152,6 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, gui
         </div>
         <SafetyBadge level={currentNode.safety} className="mt-1 shrink-0" />
       </div>
-
-      {/* Answers so far */}
-      {trail.length > 0 && (
-        <GroupedList header="Your answers">
-          {trail.map((text, index) => (
-            <ListRow
-              key={`${index}-${text}`}
-              label={<span className="text-[15px]">{text}</span>}
-              leading={<span aria-hidden="true" className="h-2 w-2 rounded-full bg-safe" />}
-            />
-          ))}
-        </GroupedList>
-      )}
 
       <StepSkillNotice safety={currentNode.safety} />
 
@@ -169,8 +164,8 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, gui
       )}
 
       {/* Current step */}
-      <section aria-labelledby="current-step" className="space-y-4">
-        <h3 id="current-step" className="text-[28px] font-bold leading-tight tracking-[-0.022em]">
+      <section aria-labelledby="current-step" className="space-y-3">
+        <h3 id="current-step" className="text-[24px] md:text-[28px] font-bold leading-tight tracking-[-0.022em]">
           {currentNode.text}
         </h3>
 
@@ -222,8 +217,28 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, gui
         )}
       </section>
 
-      {key && <section aria-label="Diagnostic job card" className="space-y-3 rounded-[20px] bg-card p-4 shadow-card">
-        <div className="flex items-center justify-between gap-2"><h3 className="text-[17px] font-semibold">Diagnostic job card</h3><span role="status" className="text-[13px] text-muted-foreground">{storageError ? 'Not saved — export before leaving' : 'Saved on this device'}</span></div>
+      {/* Navigation */}
+      <div className="flex flex-wrap gap-2">
+        {history.length > 1 && (
+          <Button variant="secondary" onClick={goBack}>
+            <ChevronLeft />
+            Back
+          </Button>
+        )}
+        {(currentNode.type === 'solution' || (key && history.length > 1)) && (
+          <Button variant="ghost" onClick={restart}>
+            <RotateCcw />
+            Start Over
+          </Button>
+        )}
+      </div>
+
+      {confirmRestart && <div role="alert" className="space-y-2 rounded-[12px] bg-caution-background p-3"><p>This replaces your saved case. Export it first if you need the record.</p><Button variant="outline" onClick={()=>setConfirmRestart(false)}>Keep current job</Button><Button onClick={restart}>Replace and start new job</Button></div>}
+      {storageError && <p role="status" className="rounded-[12px] bg-caution-background p-3 text-[14px] text-caution-foreground">Not saved — export before leaving.</p>}
+      {key && <details key={currentNodeId} open={currentNode.type === 'solution' || undefined} className="rounded-[14px] bg-card px-4 shadow-card">
+        <summary className="min-h-11 cursor-pointer py-3 text-[15px] font-semibold">Diagnostic job card <span className="ml-1 text-[13px] font-normal text-muted-foreground">Notes, photos & export</span></summary>
+        <section aria-label="Diagnostic job card" className="space-y-3 pb-4">
+        {!storageError && <p role="status" className="text-[13px] text-muted-foreground">Saved on this device</p>}
         <label className="block text-[15px]">Measurement or observation (including units)
           <textarea maxLength={2000} rows={2} className="mt-1 block w-full rounded-[12px] border border-separator bg-background p-2" value={job.observations[currentNodeId] ?? ''} onChange={event => {const value=event.target.value;setJob(prev => ({...prev, observations: {...prev.observations, [currentNodeId]: value}, updatedAt:new Date().toISOString()}))}} placeholder="e.g. observed reading, conditions, what you checked" />
         </label>
@@ -242,23 +257,19 @@ export function TreeWalker({ treeData, treeTitle, showTitle = true, guideId, gui
           {job.photo && <div className="flex flex-wrap gap-2"><span className="text-[13px] text-muted-foreground">One photo attached to this job.</span><Button variant="outline" onClick={downloadPhoto}>Download photo</Button><Button variant="ghost" onClick={()=>setJob(prev=>({...prev,photo:undefined,updatedAt:new Date().toISOString()}))}>Remove photo</Button></div>}
         </div>
         <Button type="button" variant="outline" onClick={exportReport}>Export job report</Button>
-        {confirmRestart && <div role="alert" className="space-y-2"><p>This replaces your saved case. Export it first if you need the record.</p><Button variant="outline" onClick={()=>setConfirmRestart(false)}>Keep current job</Button><Button onClick={restart}>Replace and start new job</Button></div>}
-      </section>}
-      {/* Navigation */}
-      <div className="flex flex-wrap gap-2">
-        {history.length > 1 && (
-          <Button variant="secondary" onClick={goBack}>
-            <ChevronLeft />
-            Back
-          </Button>
-        )}
-        {(currentNode.type === 'solution' || (key && history.length > 1)) && (
-          <Button variant="secondary" onClick={restart}>
-            <RotateCcw />
-            Start Over
-          </Button>
-        )}
-      </div>
+      </section></details>}
+      {/* Answers so far */}
+      {trail.length > 0 && (
+        <details key={stepNumber} className="text-[14px] text-muted-foreground"><summary className="min-h-11 cursor-pointer py-3 font-medium text-link">Your answers ({trail.length})</summary><GroupedList>
+          {trail.map((text, index) => (
+            <ListRow
+              key={`${index}-${text}`}
+              label={<span className="text-[15px]">{text}</span>}
+              leading={<span aria-hidden="true" className="h-2 w-2 rounded-full bg-safe" />}
+            />
+          ))}
+        </GroupedList></details>
+      )}
 
       {/* Disclaimer */}
       <p className="text-[13px] text-muted-foreground">

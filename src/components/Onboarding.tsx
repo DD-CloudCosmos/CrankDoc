@@ -17,6 +17,8 @@ interface OnboardingProps {
   bikes: GarageBikeOption[]
   /** General catalogue count, not a promise of compatibility. */
   universalTreeCount: number
+  initialStep?: 'welcome' | 'bikes'
+  onClose?: () => void
 }
 
 const SAFETY_DOT: Record<string, string> = {
@@ -35,9 +37,9 @@ const SAFETY_TINT: Record<string, string> = {
  * Shown as a full-screen sheet on phones and a centred card on desktop,
  * only while the stored garage is not yet onboarded. Skippable at any time.
  */
-export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
+export function Onboarding({ bikes, universalTreeCount, initialStep = 'welcome', onClose }: OnboardingProps) {
   const { garage, toggleBike, setSkill, completeOnboarding } = useGarage()
-  const [step, setStep] = useState<Step>('welcome')
+  const [step, setStep] = useState<Step>(initialStep)
   // Keeps the sheet open on the "done" step after onboarding is marked complete
   const [showingDone, setShowingDone] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -80,6 +82,7 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
     // If the garage is edited later, reopen on the bike list rather than
     // on the step that was showing when the sheet closed
     setStep('bikes')
+    onClose?.()
   }
 
   const diagnoseHref = selected.length === 1 ? `/diagnose?bike=${selected[0].id}` : '/diagnose'
@@ -98,6 +101,18 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
         tabIndex={-1}
         onKeyDown={(event) => {
           if (event.key === 'Escape') (step === 'done' ? close : skip)()
+          if (event.key === 'Tab') {
+            const elements = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]') ?? [])
+            const first = elements[0], last = elements[elements.length - 1]
+            if (!first || !last) return
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
+              event.preventDefault()
+              last.focus()
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault()
+              first.focus()
+            }
+          }
         }}
         className={cn(
           'flex w-full flex-col overflow-hidden outline-none md:h-[min(760px,90vh)] md:max-w-[440px] md:rounded-[28px] md:shadow-float',
@@ -131,7 +146,7 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
 
         {step === 'bikes' && (
           <div className="flex min-h-0 flex-1 flex-col">
-            <SheetHeader onBack={() => setStep('welcome')} backLabel="Back" onSkip={skip} />
+            <SheetHeader onBack={initialStep === 'bikes' ? skip : () => setStep('welcome')} backLabel={initialStep === 'bikes' ? "Close" : "Back"} onSkip={skip} />
             <h2 id="onboarding-title" className="px-5 text-[34px] font-bold tracking-[-0.025em]">
               Your Garage
             </h2>
@@ -173,8 +188,8 @@ export function Onboarding({ bikes, universalTreeCount }: OnboardingProps) {
               )}
             </div>
             <div className="px-4 pb-6 pt-3">
-              <Button className="w-full rounded-[14px]" disabled={selected.length === 0 && bikes.length > 0} onClick={() => setStep('skill')}>
-                {selected.length === 0 && bikes.length > 0 ? 'Choose a Bike' : 'Continue'}
+              <Button className="w-full rounded-[14px]" disabled={initialStep === 'welcome' && selected.length === 0 && bikes.length > 0} onClick={() => setStep('skill')}>
+                {initialStep === 'welcome' && selected.length === 0 && bikes.length > 0 ? 'Choose a Bike' : 'Continue'}
               </Button>
             </div>
           </div>

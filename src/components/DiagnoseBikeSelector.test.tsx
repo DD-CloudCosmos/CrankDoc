@@ -113,7 +113,7 @@ describe('DiagnoseBikeSelector', () => {
     render(<DiagnoseBikeSelector motorcycles={mockMotorcycles} treeCounts={mockTreeCounts} />)
 
     expect(screen.getByText('Select Your Motorcycle')).toBeInTheDocument()
-    expect(screen.getByText('Choose your bike to start')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search bikes' })).toBeInTheDocument()
   })
 
   it('renders all category filter buttons', () => {
@@ -231,4 +231,19 @@ describe('DiagnoseBikeSelector', () => {
     const noGuides = screen.getAllByText('General guidance')
     expect(noGuides).toHaveLength(mockMotorcycles.length)
   })
+})
+
+it('filters bikes by model and make across tokens', async () => {
+  const user = userEvent.setup()
+  render(<DiagnoseBikeSelector motorcycles={mockMotorcycles} treeCounts={mockTreeCounts} />)
+  await user.type(screen.getByRole('searchbox', { name: 'Search bikes' }), 'Honda CBR600RR')
+  expect(screen.getByText('Honda CBR600RR')).toBeInTheDocument()
+  expect(screen.queryByText('Yamaha MT-07')).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Browse general guides' })).toBeInTheDocument()
+})
+
+it('preserves a symptom suggested earlier in the bike and general links', () => {
+  render(<DiagnoseBikeSelector motorcycles={mockMotorcycles} treeCounts={mockTreeCounts} initialSymptom="won't start" />)
+  expect(screen.getByText('Edit symptom')).toBeInTheDocument()
+  expect(screen.getByText('Honda CBR600RR').closest('a')).toHaveAttribute('href', "/diagnose?bike=moto-1&symptom=won't%20start")
 })

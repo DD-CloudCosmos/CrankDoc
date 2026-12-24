@@ -20,7 +20,7 @@ function getStepHref(stepNumber: number, bikeId?: string): string | null {
 
 export function DiagnoseStepIndicator({ currentStep, bikeId }: DiagnoseStepIndicatorProps) {
   return (
-    <div className="flex items-center justify-center gap-0 mb-8 max-w-xs mx-auto">
+    <div className="flex items-center justify-center gap-0 mb-3 md:mb-5 max-w-xs mx-auto">
       {STEPS.map((step, index) => {
         const isActive = step.number === currentStep
         const isCompleted = step.number < currentStep
@@ -29,33 +29,33 @@ export function DiagnoseStepIndicator({ currentStep, bikeId }: DiagnoseStepIndic
 
         return (
           <div key={step.number} className="flex items-center flex-1 last:flex-initial">
-            <div className="flex flex-col items-center">
+            <div className="flex items-center gap-1.5">
               {/* Step circle */}
               {isCompleted && href ? (
                 <Link
                   href={href}
-                  className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center"
+                  className="relative w-6 h-6 rounded-full text-xs bg-primary text-primary-foreground flex items-center justify-center after:absolute after:-inset-2.5"
                   aria-label={`Go back to ${step.label}`}
                 >
                   <Check className="w-4 h-4" />
                 </Link>
               ) : isCompleted ? (
-                <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                <div className="w-6 h-6 rounded-full text-xs bg-primary text-primary-foreground flex items-center justify-center">
                   <Check className="w-4 h-4" />
                 </div>
               ) : isActive ? (
-                <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center ring-4 ring-primary/20">
+                <div className="w-6 h-6 rounded-full text-xs bg-primary text-primary-foreground flex items-center justify-center ">
                   {step.number}
                 </div>
               ) : (
-                <div className="w-8 h-8 rounded-full border-2 border-border flex items-center justify-center text-muted-foreground">
+                <div className="w-6 h-6 rounded-full text-xs border-2 border-border flex items-center justify-center text-muted-foreground">
                   {step.number}
                 </div>
               )}
 
               {/* Label */}
               <span
-                className={`text-xs mt-1 ${
+                className={`text-xs ${
                   isFuture ? 'text-muted-foreground' : 'text-foreground'
                 }`}
               >
@@ -66,7 +66,7 @@ export function DiagnoseStepIndicator({ currentStep, bikeId }: DiagnoseStepIndic
             {/* Connecting line (not after the last step) */}
             {index < STEPS.length - 1 && (
               <div
-                className={`h-0.5 flex-1 mx-1 ${
+                className={`h-px flex-1 mx-2 ${
                   step.number < currentStep ? 'bg-primary' : 'bg-border'
                 }`}
               />

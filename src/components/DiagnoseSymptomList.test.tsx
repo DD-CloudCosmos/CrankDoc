@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { DiagnoseSymptomList } from './DiagnoseSymptomList'
 import type { Motorcycle, DiagnosticTree } from '@/types/database.types'
 
@@ -156,4 +156,14 @@ it('filters compatible general guidance and preserves the selected bike when ope
   const link = screen.getByRole('link', {name: /engine won't start/i})
   expect(link).toHaveAttribute('href','/diagnose/general-start?bike=moto-1')
   expect(screen.getByText(/not specific to this model/i)).toBeInTheDocument()
+})
+
+it('keeps general fallback collapsed when matching model-specific guides exist', () => {
+  const general = makeTree({ id: 'general-start', title: 'General starting checks', motorcycle_id: null })
+  render(<DiagnoseSymptomList motorcycle={mockMotorcycle} trees={mockTrees} generalTrees={[general]} bikeId="moto-1" />)
+  const summary = screen.getByText('General guidance (1)')
+  expect(summary.closest('details')).not.toHaveAttribute('open')
+  fireEvent.click(summary)
+  expect(summary.closest('details')).toHaveAttribute('open')
+  expect(screen.getByRole('link', { name: /general starting checks/i })).toHaveAttribute('href', '/diagnose/general-start?bike=moto-1')
 })
