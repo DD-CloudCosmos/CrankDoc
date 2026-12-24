@@ -13,7 +13,7 @@ describe('native SQL transaction isolation',()=>{
  it('makes public catalogue and private admin read-only',async()=>{
    const {pool,query}=fixture()
    await inNativeTransaction(pool,'catalogue',null,async()=>{})
-   expect(query).toHaveBeenNthCalledWith(1,'BEGIN READ ONLY')
+   expect(query).toHaveBeenNthCalledWith(1,'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
    expect(query).toHaveBeenNthCalledWith(2,'SET LOCAL ROLE crankdoc_catalogue')
  })
  it('rejects absent workspace UID without opening a connection',async()=>{

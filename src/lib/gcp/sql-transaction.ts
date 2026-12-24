@@ -11,7 +11,7 @@ export async function inNativeTransaction<T>(pool:NativeConnection,role:NativeRo
   const client=await pool.connect()
   let started=false,discard=false
   try {
-    await client.query(role==='workspace'?'BEGIN':'BEGIN READ ONLY')
+    await client.query(role==='workspace'?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
     started=true
     await client.query('SET LOCAL ROLE '+roleNames[role])
     await client.query("SET LOCAL statement_timeout = '10s'")

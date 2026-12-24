@@ -1,10 +1,11 @@
+import { siteOrigin } from './siteOrigin'
 export function generateWebApplicationSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
     name: 'CrankDoc',
     description: 'Motorcycle diagnostic troubleshooting web application',
-    url: 'https://crankdoc.vercel.app',
+    url: siteOrigin(),
     applicationCategory: 'UtilityApplication',
     operatingSystem: 'Any',
     offers: {

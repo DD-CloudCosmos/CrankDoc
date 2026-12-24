@@ -6,7 +6,7 @@ import { HomeGarage } from '@/components/home/HomeGarage'
 import { RecentDiagnosticJobs } from '@/components/RecentDiagnosticJobs'
 import { SafeDisclaimer } from '@/components/SafeDisclaimer'
 import { getGarageBikeData } from '@/lib/garageBikes.server'
-import { getAccount } from '@/lib/account'
+import { getAppAccount } from '@/lib/app-account'
 import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +19,7 @@ const tools = [
 ]
 
 export default async function Workspace({ searchParams }: {searchParams?: Promise<{start?:string;guest?:string}>} = {}) {
-  const [account, params] = await Promise.all([getAccount(), searchParams])
+  const [account, params] = await Promise.all([getAppAccount(), searchParams])
   if (params?.start === 'diagnosis') redirect(account ? '/garage/diagnose' : '/diagnose')
   if (account && params?.guest !== '1') redirect('/garage')
   const { bikes, universalTreeCount } = await getGarageBikeData()

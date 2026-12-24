@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, fred/crankdoc-google-cloud-migration]
   pull_request:
-    branches: [master]
+    branches: [master, fred/crankdoc-workspace-redesign]
 
 jobs:
   ci:
@@ -38,3 +38,23 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+  native-gcp:
+    name: Native migration integrity and build
+    runs-on: ubuntu-latest
+    if: github.ref_name == 'fred/crankdoc-google-cloud-migration' || github.head_ref == 'fred/crankdoc-google-cloud-migration'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.1
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/cloud-migration/*.test.mjs
+      - run: npm run build
+        env:
+          CRANKDOC_STANDALONE: 'true'
+          NEXT_PUBLIC_CRANKDOC_HOSTING: google
+          NEXT_PUBLIC_CRANKDOC_ENVIRONMENT: staging
+          NEXT_PUBLIC_SITE_URL: https://staging.example.test
+          NEXT_TELEMETRY_DISABLED: '1'

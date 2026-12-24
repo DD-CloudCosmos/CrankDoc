@@ -47,12 +47,16 @@ export async function beginNativeOAuth(provider:'google'|'apple') {
   // Only authenticate. No additional Google Drive or other API permissions.
   await signInWithRedirect(auth,oauth)
 }
-export async function finishNativeOAuth():Promise<boolean> {
-  const auth=browserAuth()
-  const result=await getRedirectResult(auth)
-  if(!result)return false
-  await establishSession(result.user)
-  return true
+let redirectCompletion:Promise<boolean>|undefined
+export function finishNativeOAuth():Promise<boolean> {
+  if(!redirectCompletion)redirectCompletion=(async()=>{
+    const auth=browserAuth()
+    const result=await getRedirectResult(auth)
+    if(!result)return false
+    await establishSession(result.user)
+    return true
+  })()
+  return redirectCompletion
 }
 export async function nativeEmailSignIn(email:string,password:string) {
   const auth=await authForLogin()

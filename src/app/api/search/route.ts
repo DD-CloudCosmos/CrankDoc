@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReference } from '@/lib/gcp/reference-repository'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import type { SearchResponse, SearchResultItem } from '@/types/search.types'
@@ -19,10 +20,10 @@ export async function GET(request: Request): Promise<NextResponse<SearchResponse
   }
 
   try {
-    const supabase = createServerClient()
+    const supabase = nativeReferenceEnabled()?null:createServerClient()
 
     // Run all 5 queries in parallel — partial failures return empty arrays
-    const results = await Promise.allSettled([
+    const results = supabase ? await Promise.allSettled([
       // 1. Motorcycles
       supabase
         .from('motorcycles')
@@ -57,6 +58,12 @@ export async function GET(request: Request): Promise<NextResponse<SearchResponse
         .select('id, nhtsa_campaign_number, make, model, model_year, summary')
         .or(searchFilter(terms, ['summary', 'component', 'make', 'model']))
         .limit(limit),
+    ]) : await Promise.allSettled([
+      readReference('motorcycles',{search:{terms,columns:['model','make','generation']},limit}).then(x=>({data:x.rows})),
+      readReference('dtc_codes',{search:{terms,columns:['code','description','manufacturer']},limit}).then(x=>({data:x.rows})),
+      readReference('glossary_terms',{search:{terms,columns:['term','definition']},limit}).then(x=>({data:x.rows})),
+      readReference('diagnostic_trees',{search:{terms,columns:['title','description']},limit}).then(x=>({data:x.rows})),
+      readReference('recalls',{search:{terms,columns:['summary','component','make','model']},limit}).then(x=>({data:x.rows})),
     ])
 
     // Extract data from settled results, defaulting to empty arrays on failure

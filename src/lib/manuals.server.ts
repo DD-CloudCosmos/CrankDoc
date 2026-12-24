@@ -10,6 +10,9 @@
  * pages behind the admin login.
  */
 
+import { Storage } from '@google-cloud/storage'
+import { withPrivateAdminRead } from '@/lib/gcp/cloud-sql'
+import { nativeReferenceEnabled } from '@/lib/gcp/reference-repository'
 import { createServerClient, createServiceClient } from '@/lib/supabase/server'
 import { parseManualFilename } from '@/lib/manuals'
 import type { Motorcycle, DocumentSource } from '@/types/database.types'
@@ -26,6 +29,16 @@ const STORAGE_BUCKET = 'service-manuals'
  */
 export async function listStorageManuals(): Promise<StorageManualFile[] | null> {
   try {
+    if(nativeReferenceEnabled()){
+      if(process.env.CRANKDOC_GCP_WORKLOAD!=='private-admin'||process.env.CRANKDOC_GCP_ADMIN_IAM_VERIFIED!=='true')return null
+      const projectId=process.env.CRANKDOC_GCP_PROJECT_ID,bucketName=process.env.CRANKDOC_PRIVATE_MANUAL_BUCKET
+      if(!projectId||!bucketName)return null
+      const [files]=await new Storage({projectId}).bucket(bucketName).getFiles({prefix:'service-manuals/',autoPaginate:true})
+      return files.filter(file=>file.name.endsWith('.pdf')).flatMap(file=>{
+        const filename=file.name.split('/').at(-1)??'',parsed=parseManualFilename(filename)
+        return parsed?[{filename,parsed}]:[]
+      })
+    }
     const supabase = createServiceClient()
     const { data, error } = await supabase.storage
       .from(STORAGE_BUCKET)
@@ -55,6 +68,10 @@ export async function listStorageManuals(): Promise<StorageManualFile[] | null> 
 // --- Supabase Fetchers ---
 
 export async function fetchMotorcycles(): Promise<Motorcycle[]> {
+  if(nativeReferenceEnabled()){
+    if(process.env.CRANKDOC_GCP_ADMIN_IAM_VERIFIED!=='true')throw new Error('Private admin service not enabled')
+    return withPrivateAdminRead(async db=>(await db.query<{row:Motorcycle}>('SELECT to_jsonb(m) AS row FROM public.motorcycles m ORDER BY make,model,id')).rows.map(x=>x.row))
+  }
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('motorcycles')
@@ -70,6 +87,10 @@ export async function fetchMotorcycles(): Promise<Motorcycle[]> {
 }
 
 export async function fetchDocumentSources(): Promise<DocumentSource[]> {
+  if(nativeReferenceEnabled()){
+    if(process.env.CRANKDOC_GCP_ADMIN_IAM_VERIFIED!=='true')throw new Error('Private admin service not enabled')
+    return withPrivateAdminRead(async db=>(await db.query<{row:DocumentSource}>('SELECT to_jsonb(m) AS row FROM public.document_sources m ORDER BY id')).rows.map(x=>x.row))
+  }
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('document_sources')

@@ -11,6 +11,15 @@ function tokensMatch(a: string, b: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
+  const pathname=request.nextUrl.pathname
+  if((process.env.NEXT_PUBLIC_CRANKDOC_HOSTING==='google'||process.env.CRANKDOC_GCP_DATABASE_ENABLED==='true')&&(pathname==='/admin'||pathname.startsWith('/admin/')||pathname.startsWith('/api/admin/'))){
+    // Native private admin is a *separate* Cloud Run service, IAM protected.
+    // The public service and legacy password endpoints never access this data.
+    if(process.env.CRANKDOC_GCP_WORKLOAD!=='private-admin'||process.env.CRANKDOC_GCP_ADMIN_IAM_VERIFIED!=='true'||pathname.startsWith('/api/admin/'))return new NextResponse('Not found',{status:404,headers:{'Cache-Control':'private, no-store'}})
+    const response=NextResponse.next()
+    response.headers.set('Cache-Control','private, no-store')
+    return response
+  }
   // Only protect /admin routes (except the login page itself)
   if (
     request.nextUrl.pathname.startsWith('/admin') &&
@@ -39,5 +48,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/workspace/:path*', '/garage/:path*', '/account/:path*', '/auth/:path*', '/api/garage/:path*', '/api/gcp/:path*', '/__/auth/:path*', '/__/firebase/:path*'],
+  matcher: ['/admin/:path*', '/api/admin/:path*', '/workspace/:path*', '/garage/:path*', '/account/:path*', '/auth/:path*', '/api/garage/:path*', '/api/gcp/:path*', '/__/auth/:path*', '/__/firebase/:path*'],
 }

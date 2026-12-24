@@ -1,3 +1,5 @@
+import { nativeReferenceEnabled, readReference } from '@/lib/gcp/reference-repository'
+import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { sortRecallRows } from '@/lib/recalls/recallOrder'
 import { searchTokens, searchFilter } from '@/lib/searchTerms'
@@ -26,6 +28,43 @@ export async function GET(request: Request): Promise<NextResponse<RecallsApiResp
   const offset = (page - 1) * limit
 
   try {
+    if(nativeReferenceEnabled()){
+      const terms=q?searchTokens(q):[]
+      if(q&&!terms.length)return NextResponse.json({recalls:[],total:0,page,totalPages:0})
+      const options={
+        filters:[
+          ...(make?[{column:'make',op:'ilike-eq' as const,value:make}]:[]),
+          ...(model?[{column:'model',op:'contains' as const,value:model}]:[]),
+          ...(year?[{column:'model_year',op:'eq' as const,value:parseInt(year,10)}]:[])
+        ],
+        search:terms.length?{terms,columns:['component','summary','consequence','nhtsa_campaign_number']}:undefined,
+        order:[{column:'id'}],count:true,
+      }
+      const first=await readReference('recalls',options)
+      let rows=first.rows
+      const total=first.count??rows.length
+      // Rows must be chronologically sorted across pages; legacy textual dates
+      // are retained until an explicit reviewed data normalization migration.
+      for(let start=1000;start<total;start+=1000)rows=rows.concat((await readReference('recalls',{...options,offset:start,count:false})).rows)
+      if(!total&&make&&model&&year&&!q){
+        // Public catalogue readers never acquire database writes. Live NHTSA
+        // results remain explicitly sourced and ephemeral until a dedicated
+        // validated cache writer is introduced.
+        const live=await fetchNhtsaRecalls(make,model,parseInt(year,10)).catch(()=>[])
+        rows=live.map(raw=>{
+          const row=mapNhtsaToRecall(raw)
+          const identity=createHash('sha256').update(row.nhtsa_campaign_number+'|'+row.model_year+'|'+(row.data_source??'NHTSA')).digest('hex')
+          return {
+            id:'live-'+identity, nhtsa_campaign_number:row.nhtsa_campaign_number,data_source:row.data_source??'NHTSA',
+            manufacturer:row.manufacturer,make:row.make,model:row.model,model_year:row.model_year,
+            component:row.component??null,summary:row.summary??null,consequence:row.consequence??null,remedy:row.remedy??null,
+            notes:row.notes??null,report_received_date:row.report_received_date??null,park_it:row.park_it??false,park_outside:row.park_outside??false,created_at:new Date().toISOString()
+          }
+        })
+      }
+      const count=rows.length
+      return NextResponse.json({recalls:sortRecallRows(rows).slice(offset,offset+limit),total:count,page,totalPages:Math.ceil(count/limit)})
+    }
     const supabase = createServerClient()
 
     const executeQuery = async (start = 0, batchSize = 1000) => {

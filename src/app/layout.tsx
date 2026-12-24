@@ -7,6 +7,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { Analytics } from "@/components/Analytics";
 import { JsonLd } from "@/components/JsonLd";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
+import { siteOrigin,isIndexable } from "@/lib/siteOrigin";
 import { generateWebApplicationSchema } from "@/lib/structuredData";
 
 // Inter is only the fallback: Apple devices render the system font (SF Pro) first.
@@ -28,11 +29,11 @@ export const metadata: Metadata = {
     template: '%s | CrankDoc',
   },
   description: 'Step-by-step motorcycle diagnostic troubleshooting guides for Honda, Yamaha, Kawasaki, Harley-Davidson, and BMW. Interactive decision trees, DTC code lookup, VIN decoder, and service intervals.',
-  metadataBase: new URL('https://crankdoc.vercel.app'),
+  metadataBase: new URL(siteOrigin()),
   openGraph: {
     title: 'CrankDoc — Motorcycle Diagnostic Troubleshooting',
     description: 'Interactive diagnostic decision trees for motorcycle mechanics',
-    url: 'https://crankdoc.vercel.app',
+    url: siteOrigin(),
     siteName: 'CrankDoc',
     type: 'website',
   },
@@ -41,6 +42,7 @@ export const metadata: Metadata = {
     title: 'CrankDoc',
     description: 'Motorcycle diagnostic troubleshooting guides',
   },
+  robots: { index: isIndexable(), follow: isIndexable() },
   manifest: '/manifest.json',
   other: {
     'apple-mobile-web-app-capable': 'yes',
@@ -72,7 +74,7 @@ export default function RootLayout({
         <AppFrame>{children}</AppFrame>
         <InstallPrompt />
         <ServiceWorkerRegistration />
-        <Analytics />
+        {process.env.NEXT_PUBLIC_CRANKDOC_HOSTING!=='google'&&<Analytics />}
       </body>
     </html>
   );

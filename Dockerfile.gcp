@@ -1,0 +1,47 @@
+# Native Cloud Run candidate; deployments pin the verified resulting image
+# digest. No runtime credential, DB password, provider secret or .env in layers.
+FROM node:22.22.1-bookworm-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM node:22.22.1-bookworm-slim AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json next.config.ts tsconfig.json postcss.config.mjs ./
+COPY src ./src
+COPY public ./public
+COPY data ./data
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_FIREBASE_API_KEY
+ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+ARG NEXT_PUBLIC_FIREBASE_APP_ID
+ARG NEXT_PUBLIC_CRANKDOC_ENVIRONMENT
+ENV NEXT_PUBLIC_CRANKDOC_HOSTING=google \
+    NEXT_PUBLIC_CRANKDOC_ENVIRONMENT=$NEXT_PUBLIC_CRANKDOC_ENVIRONMENT \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+    NEXT_PUBLIC_FIREBASE_API_KEY=$NEXT_PUBLIC_FIREBASE_API_KEY \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
+    NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID \
+    CRANKDOC_STANDALONE=true \
+    NEXT_TELEMETRY_DISABLED=1
+RUN test -n "$NEXT_PUBLIC_SITE_URL" && npm run build
+
+FROM node:22.22.1-bookworm-slim AS runtime
+WORKDIR /app
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_CRANKDOC_ENVIRONMENT
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=8080 NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_CRANKDOC_HOSTING=google \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+    NEXT_PUBLIC_CRANKDOC_ENVIRONMENT=$NEXT_PUBLIC_CRANKDOC_ENVIRONMENT
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+USER node
+EXPOSE 8080
+CMD ["node","server.js"]
