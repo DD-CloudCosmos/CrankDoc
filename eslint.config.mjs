@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "scripts/*",
     "!scripts/native-maintenance/",
     "!scripts/native-maintenance/**",
+    "!scripts/native-reference/",
+    "!scripts/native-reference/**",
     // Generated files
     "coverage/**",
   ]),

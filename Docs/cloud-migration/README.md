@@ -95,3 +95,39 @@ The source export used the authenticated Supabase CLI in an isolated local conta
 Once independent raw database export and both storage manifests match, build a second target-only transaction using `MIGRATION_SOURCE_URL`, `MIGRATION_GCP_PROJECT_ID`, `MIGRATION_TARGET_CLASS=gcp-staging`, and `MIGRATION_EXPECTED_REFERENCE_COUNT` with `node scripts/cloud-migration/prepare-target-access.mjs COMBINED-SOURCE.json COMBINED-TARGET.json OUTPUT.sql`. It rechecks source row digests on the target, maps only verified public asset keys (18 source image references on the current snapshot), installs the new native policies and workspace tables, and grants the two existing IAM database principals only the intended SET ROLE memberships. The private document key and content never become public. Review and rehearse the transaction before applying; actual runtime role/auth tests remain mandatory. 14 standalone manifest/URL/gate tests pass. No production credentials, dumps, private keys or manifests belong in Git.
 
 Staging recovery: on a transport interruption, first inspect Cloud SQL operations and remote Terraform state. Only remove the exact stale state lock after verifying the prior apply has stopped; import the already-created resource rather than recreating it. Re-plan and verify no replacements/deletions. Identity Toolkit uses the approved project for API quota (`billing_project` and `user_project_override`). Do not change unrelated local gcloud configurations. Once staging is idle, stop billable SQL compute and remove temporary transfer grants; preserve source and production unchanged.
+
+### Native curated catalogue and media operator
+
+Reference changes use the separate `crankdoc-reference` Cloud Run job and
+the `crankdoc_reference_operator` PostgreSQL group. It has no access to rider
+workspaces or private service manuals, no delete privilege and no ability to
+overwrite reference assets. The old Supabase seed and media scripts are only
+for legacy recovery; do not run them against the native environment.
+
+- Enable the separate identity and private reviewed-content input bucket with
+  `reference_identity_enabled`; apply `05-native-reference-operator.sql` as
+  the native database owner with the exact migration target guard.
+  Grant the group only to the reference job IAM database login, with
+  `WITH INHERIT FALSE, SET TRUE`.
+- Deploy an independently built, immutable `Dockerfile.reference` image
+  with `deploy_reference_job` and `reference_image`.
+  Default command `verify` reports public catalogue counts only.
+- `inspect --table <table> --id <uuid>` returns a row fingerprint.
+  Prepare a version-1 JSON manifest of typed, reviewed row changes with
+  expected prior hashes (null only for a new ID), based on the source
+  schema and tests in `scripts/native-reference/patch.ts`.
+- Upload reviewed content to the private input bucket under `reviewed/`.
+  Pin the exact object generation and SHA-256. Run
+  `patch --object <key> --generation <generation> --sha <sha256>` first;
+  this is a read-only dry run. The same command with
+  `--apply yes --approved-content yes` commits the checked changes in one
+  transaction, refusing stale fingerprints. Review and approve content before
+  applying. No automatic scraping or batch deletion.
+- For authorized public reference media, use
+  `asset --object <key> --generation <generation> --sha <sha256> --destination <key>`.
+  Dry run verifies the format; explicit approved apply adds only a new object
+  or accepts an identical existing one. Upload media before a referencing
+  catalogue patch. Private/manual assets belong solely in the maintenance flow.
+- The private input bucket expires reviewed inputs after seven days;
+  preserve approved manifests and checksums in the release record separately.
+  Production provisioning requires separate approval and a native target guard.
