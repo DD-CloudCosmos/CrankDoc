@@ -60,7 +60,7 @@ export default async function Workspace({ searchParams }: {searchParams?: Promis
           </section>
 
           <footer className="space-y-2 border-t border-separator pt-3">
-            <p className="text-[13px] text-muted-foreground">In guest mode, your garage and diagnostic notes are saved on this device.</p>
+            <p className="text-[13px] text-muted-foreground">In guest mode, your garage and diagnostic notes are saved on this device. <Link href="/guest-transfer" className="font-medium text-link">Back up or move guest records</Link>.</p>
             <SafeDisclaimer />
           </footer>
         </div>

@@ -149,3 +149,22 @@ review a Terraform plan before applying the immutable digest. Operator builds
 take no browser configuration. Source uploads have a one-day lifecycle.
 GitHub Actions remains the source/PR test gate. Future CI federation and
 production deployment require separately scoped, approved identities.
+
+### Preserve browser-local guest work before changing origins
+
+The production app currently responds at `https://crankdoc.vercel.app`.
+Browser-local guest garage, diagnosis history, notes and photos are scoped to
+that origin and are not part of Cloud SQL or storage migration. The new
+`/guest-transfer` route provides an explicit, browser-local JSON backup and
+previewed restore. It exports only recognized guest keys, excludes account
+credentials, never uploads or clears the old origin, and leaves conflicting
+records unchanged. Imported diagnostic paths still pass the original
+guide-revision and path guard when opened; an incompatible guide is not silently
+resumed.
+
+Before switching or retiring the old hostname, release the compatible
+guest-transfer route on the old origin, and prove a fictional previously saved
+guest case and photo can be exported there and restored on the new origin.
+Leave the old export route available during the transition. Do not silently
+redirect away from the only origin where existing records can be recovered.
+A real public domain cutover and old-origin retirement require owner approval.
