@@ -168,3 +168,46 @@ guest case and photo can be exported there and restored on the new origin.
 Leave the old export route available during the transition. Do not silently
 redirect away from the only origin where existing records can be recovered.
 A real public domain cutover and old-origin retirement require owner approval.
+
+### Production front door and recurring cost gate
+
+The native infrastructure includes a disabled-by-default production-only
+global external Application Load Balancer. Certificate preparation is separated
+from traffic activation: set `production_certificate_preparation_enabled=true`
+only in a separately approved production project; review and add its precise DNS
+authorization CNAME without changing the existing website A/AAAA/CNAME records.
+Wait for the Google-managed certificate to become ACTIVE. Only with explicit
+cutover approval set `production_frontend_enabled=true` and
+`allow_public_invocation=true`; Cloud Run public-workload ingress then accepts
+only internal and load-balancer traffic. The private admin remains IAM-only and
+is never in the load balancer. The HTTPS frontend uses TLS 1.2+, no shared CDN
+caching of private responses, and a separate canonical HTTPS redirect on port 80.
+Smoke-test the real certificate, origin and app via the reserved IPv4 before
+updating traffic DNS. Preserve existing DNS records and their TTL for rollback.
+The three mock-provider Terraform tests validate the staging-off, certificate-only,
+and approved production routing plans; no production resource has been created.
+
+Indicative Belgium regional pricing, 24 Dec 2026, 730 hours/month, USD list
+prices, before tax, currency conversion, old-stack overlap or usage:
+- Cloud SQL Enterprise single-zone 1 vCPU ($30.149/month) + 3.75 GiB RAM
+  ($5.11/GiB-month) + 10 GiB SSD ($0.17/GiB-month) = about $51/month.
+- Two global external forwarding rules (HTTPS and HTTP redirect) at
+  $0.025/hour each = about $36.50/month.
+- Certificate Manager's first 100 certificates per project are free.
+- Fixed database plus frontend baseline about $87.50/month; backups, Cloud Run,
+  data processing/egress, image storage, logging, identity activity and AI calls
+  are usage-dependent, so budget about $90–$110/month for low traffic, not a cap.
+  A regional HA database would increase cost materially. No minimum Cloud Run
+  instances, no committed-use contract and no external AI calls by default.
+- Shared-core staging is unsuitable as a production SLA baseline.
+  Google labels direct Cloud Run custom-domain mapping preview/not recommended
+  for production. Firebase Hosting typically strips cookies other than
+  `__session`; the existing secure session and CSRF cookie design depends on
+  passing multiple cookies, so do not adopt it silently as a cheap shortcut.
+
+Sources: [Cloud SQL prices](https://cloud.google.com/sql/pricing),
+[Load balancer prices](https://cloud.google.com/load-balancing/pricing),
+[Certificate Manager prices](https://cloud.google.com/certificate-manager/pricing),
+[Cloud Run custom domains](https://docs.cloud.google.com/run/docs/mapping-custom-domains),
+[Firebase Hosting cookie handling](https://firebase.google.com/docs/hosting/manage-cache).
+Confirm the exact approved project billing currency and budget before provisioning.

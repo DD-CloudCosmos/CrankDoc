@@ -310,7 +310,7 @@ resource "google_cloud_run_v2_service" "app" {
   name                = each.value
   location            = local.region
   deletion_protection = true
-  ingress             = "INGRESS_TRAFFIC_ALL"
+  ingress             = each.key == "public" && local.production_frontend ? "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" : "INGRESS_TRAFFIC_ALL"
   iap_enabled         = var.environment == "staging" && each.key == "public" && var.staging_browser_qa_enabled
   template {
     service_account                  = google_service_account.runtime[each.key].email
@@ -370,6 +370,10 @@ resource "google_cloud_run_v2_service" "app" {
     precondition {
       condition     = can(regex("@sha256:[a-f0-9]{64}$", var.app_image)) && length(var.approved_qa_or_admin_members) > 0
       error_message = "Supply reviewed immutable container digest and authorized QA/admin invokers."
+    }
+    precondition {
+      condition     = !var.allow_public_invocation || (local.production_frontend && var.environment == "production")
+      error_message = "Direct public invocation is forbidden; the approved production frontend is required."
     }
     precondition {
       condition     = (!var.native_registration_enabled || var.native_accounts_enabled) && (!var.native_oauth_helper_enabled || var.native_accounts_enabled) && (!(var.native_google_enabled || var.native_apple_enabled) || var.native_oauth_helper_enabled)
