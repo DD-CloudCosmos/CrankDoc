@@ -82,7 +82,7 @@ describe('service worker', () => {
   })
 
   it('does not intercept or cache private workspace and auth requests', async () => {
-    for (const path of ['/workspace', '/workspace?_rsc=x','/garage','/garage/diagnose/123','/account','/auth/callback','/api/garage/jobs']) {
+    for (const path of ['/workspace', '/workspace?_rsc=x','/garage','/garage/diagnose/123','/account','/auth/callback','/api/garage/jobs','/api/gcp/session','/__/auth/handler','/__/firebase/init.json']) {
       expect(await sw.dispatchFetch('https://crankdoc.app'+path,'navigate')).toBeUndefined()
     }
     expect(sw.cache.put).not.toHaveBeenCalled()

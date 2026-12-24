@@ -1,5 +1,5 @@
 // Bump on every visual redesign so installed apps drop stale pages
-const PRIVATE_PATHS = ['/workspace', '/garage', '/account', '/auth', '/api/garage']
+const PRIVATE_PATHS = ['/workspace', '/garage', '/account', '/auth', '/api/garage', '/api/gcp', '/__/auth', '/__/firebase']
 const CACHE_NAME = 'crankdoc-v5'
 const STATIC_ASSETS = [
   '/',

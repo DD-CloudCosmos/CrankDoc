@@ -26,11 +26,18 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  // Native auth and Firebase reserved handler requests must not consult the
+  // legacy provider or be cached, including redirects and errors.
+  if (['/api/gcp','/__/auth','/__/firebase'].some(path => request.nextUrl.pathname === path || request.nextUrl.pathname.startsWith(path + '/'))) {
+    const response=NextResponse.next()
+    response.headers.set('Cache-Control','private, no-store')
+    return response
+  }
   if (isPrivatePath(request.nextUrl.pathname)) return updateAccountSession(request)
 
   return NextResponse.next()
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/workspace/:path*', '/garage/:path*', '/account/:path*', '/auth/:path*', '/api/garage/:path*'],
+  matcher: ['/admin/:path*', '/workspace/:path*', '/garage/:path*', '/account/:path*', '/auth/:path*', '/api/garage/:path*', '/api/gcp/:path*', '/__/auth/:path*', '/__/firebase/:path*'],
 }
