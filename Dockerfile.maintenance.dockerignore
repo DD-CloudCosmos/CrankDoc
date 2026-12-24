@@ -21,3 +21,8 @@ Docs
 scripts/*
 !scripts/native-maintenance/
 !scripts/native-maintenance/**
+!scripts/cloud-migration/
+scripts/cloud-migration/*
+!scripts/cloud-migration/sql/
+scripts/cloud-migration/sql/*
+!scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql

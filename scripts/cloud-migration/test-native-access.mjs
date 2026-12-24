@@ -10,10 +10,10 @@ try {
   const model='00000000-0000-0000-0000-000000000003',guide='00000000-0000-0000-0000-000000000004',bike='00000000-0000-0000-0000-000000000005',id='00000000-0000-0000-0000-000000000006',newId='00000000-0000-0000-0000-000000000007'
   const progress={history:['start','check'],observations:{check:'12.4V'},outcome:'unconfirmed',outcomeNote:'',revision:'a123',startedAt:'2026-12-24T00:00:00Z',updatedAt:'2026-12-24T00:00:00Z'}
   const tree={nodes:[{id:'start',type:'question',options:[{next:'check'}]},{id:'check',type:'check',next:'end'},{id:'end',type:'solution'}]}
-  await db.exec(`CREATE SCHEMA extensions; CREATE DOMAIN public.vector AS text; CREATE TABLE public.motorcycles(id uuid primary key); CREATE TABLE public.diagnostic_trees(id uuid primary key,motorcycle_id uuid,title text,tree_data jsonb);
+  await db.exec(`CREATE SCHEMA extensions; CREATE DOMAIN public.vector AS text; CREATE TABLE public.motorcycles(id uuid primary key,make text,model text); CREATE TABLE public.diagnostic_trees(id uuid primary key,motorcycle_id uuid,title text,tree_data jsonb);
   CREATE TABLE public.dtc_codes(id int); CREATE TABLE public.service_intervals(id int); CREATE TABLE public.technical_documents(id int); CREATE TABLE public.motorcycle_images(id int); CREATE TABLE public.recalls(id int); CREATE TABLE public.glossary_terms(id int); CREATE TABLE public.document_sources(id int,processing_status text,processing_error text,processed_at timestamptz); CREATE TABLE public.document_chunks(id int); CREATE TABLE public.extraction_jobs(id int,status text,result_data jsonb,error_message text,prompt_tokens int,completion_tokens int,cost_usd numeric,completed_at timestamptz);
   CREATE FUNCTION public.match_document_chunks(vector,integer,uuid,text,text,text,double precision) RETURNS integer LANGUAGE sql SECURITY INVOKER AS $$SELECT count(*)::int FROM public.document_chunks$$;
-  INSERT INTO public.motorcycles VALUES ('${model}'); INSERT INTO public.diagnostic_trees VALUES ('${guide}','${model}','No start','${JSON.stringify(tree)}');
+  INSERT INTO public.motorcycles VALUES ('${model}','Honda','CB1000R'); INSERT INTO public.diagnostic_trees VALUES ('${guide}','${model}','No start','${JSON.stringify(tree)}');
   INSERT INTO public.document_chunks VALUES(1);`)
   const access=readFileSync(new URL('./sql/01-native-access.sql',import.meta.url),'utf8')
   const workspace=readFileSync(new URL('./sql/02-native-workspace.sql',import.meta.url),'utf8')
@@ -38,6 +38,8 @@ try {
   await assert.rejects(db.query('SELECT * FROM public.app_users'),/permission denied/)
   await assert.rejects(db.query('INSERT INTO public.motorcycles VALUES($1)',[newId]),/permission denied/)
   await db.exec('RESET ROLE')
+  const hostedSmoke=readFileSync(new URL('./sql/04-hosted-workspace-rollback-smoke.sql',import.meta.url),'utf8').replace("current_database()<>'crankdoc'","current_database()<>'postgres'")
+  await db.exec(hostedSmoke)
   await db.exec('SET ROLE crankdoc_catalogue')
   assert.equal((await db.query('SELECT count(*)::int AS n FROM public.motorcycles')).rows[0].n,1)
   await assert.rejects(db.query('SELECT * FROM public.document_chunks'),/permission denied/)

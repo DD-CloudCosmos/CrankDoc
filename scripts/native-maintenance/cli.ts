@@ -1,4 +1,5 @@
 import { connectMaintenance } from './database'
+import { runWorkspaceSmoke } from './workspace-smoke'
 import { verifyNativeData,verifyStorage } from './audit'
 import { catalogueItems } from './catalogue'
 import { prepareCatalogue,preparePrivatePdf,manualTypes,planSummary,sourceExists,getEmbeddings,storeCompletedSource } from './pipeline'
@@ -11,11 +12,12 @@ function parse(args:string[]){
 }
 async function main(){
  const {command,options:o}=parse(process.argv.slice(2))
- const known:Record<string,string[]>={verify:[], 'catalogue-plan':[], embed:['key','apply','allow-external-processing','max-input-bytes'], ingest:['object','generation','make','model','year-start','year-end','type','motorcycle-id','max-document-bytes','apply','allow-external-processing','max-input-bytes'],extract:['source-id','type','apply','allow-external-processing','max-input-bytes']}
+ const known:Record<string,string[]>={verify:[], 'workspace-smoke':[], 'catalogue-plan':[], embed:['key','apply','allow-external-processing','max-input-bytes'], ingest:['object','generation','make','model','year-start','year-end','type','motorcycle-id','max-document-bytes','apply','allow-external-processing','max-input-bytes'],extract:['source-id','type','apply','allow-external-processing','max-input-bytes']}
  if(!Object.hasOwn(known,command)||Object.keys(o).some(k=>!known[command].includes(k)))throw Error('Unknown maintenance operation or option')
  if(o.apply!==undefined&&o.apply!=='yes')throw Error('Use --apply yes to perform a reviewed write')
  const apply=o.apply==='yes'
  if(apply&&o['allow-external-processing']!=='yes')throw Error('External processing and its cost require explicit authorization')
+ if(command==='workspace-smoke'){console.log(JSON.stringify(await runWorkspaceSmoke()));return}
  const db=await connectMaintenance()
  try{
   if(command==='verify'){console.log(JSON.stringify({...await db.transaction('read',verifyNativeData),...await verifyStorage(db.config.project,db.config.bucket)}));return}

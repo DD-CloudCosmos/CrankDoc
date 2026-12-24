@@ -6,6 +6,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json tsconfig.maintenance.json ./
 COPY scripts/native-maintenance ./scripts/native-maintenance
+COPY scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql ./scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql
 COPY src/lib/rag ./src/lib/rag
 ENV NODE_ENV=production
 USER node
