@@ -18,7 +18,7 @@ export default function LandingPage() {
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#121619] via-[#121619]/95 to-[#121619]/25 md:bg-gradient-to-r md:from-[#121619] md:via-[#121619]/95 md:to-transparent" />
         <div className="relative flex min-h-[530px] max-w-[660px] flex-col justify-end px-6 pb-7 pt-[200px] sm:px-9 sm:pb-10 md:min-h-[470px] md:justify-center md:px-12 md:py-12">
           <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#B8C0C7]">Motorcycle diagnostics</p>
-          <h1 id="landing-title" className="max-w-[13ch] text-[clamp(38px,8vw,68px)] font-semibold leading-[0.99] tracking-[-0.045em]">
+          <h1 id="landing-title" className="max-w-[13ch] text-[clamp(38px,8vw,64px)] md:max-w-none font-semibold leading-[0.99] tracking-[-0.045em]">
             Find the fault.<br /><span className="text-[#C4CBD0]">One check at a time.</span>
           </h1>
           <p className="mt-4 max-w-[360px] text-[16px] leading-relaxed text-[#D0D5D9] sm:text-[18px]">

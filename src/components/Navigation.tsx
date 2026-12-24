@@ -11,7 +11,6 @@ import {
   ListChecks,
   BookOpen,
   AlertTriangle,
-  Wrench,
   Activity,
   MoreHorizontal,
   ScanLine,
@@ -25,6 +24,7 @@ import { DesktopSearch } from "@/components/search";
 import { SearchOverlay } from "@/components/search";
 
 const moreItems = [
+  { name: "Motorcycle reference", href: "/bikes", icon: Bike },
   { name: "Fault codes", href: "/dtc", icon: ListChecks },
   { name: "Roadside check", href: "/roadside", icon: AlertTriangle },
   { name: "Electrical Fault Lab", href: "/bikes/honda-cb1000r-sc60/brake-light?mode=explore", icon: Activity },
@@ -33,7 +33,6 @@ const moreItems = [
   { name: "VIN Decoder", href: "/vin", icon: ScanLine },
   { name: "Your account", href: "/account", icon: UserRound },
   { name: "About CrankDoc", href: "/", icon: BookText },
-  { name: "Admin", href: "/admin", icon: Wrench },
 ];
 
 /** A route is active for its own path and any nested path (e.g. /bikes/123). */
@@ -48,7 +47,7 @@ export function Navigation() {
   const activeJob = pathname.startsWith("/garage/diagnose/");
   const diagnoseHref = privateRoute ? "/garage/diagnose" : "/workspace?start=diagnosis";
   const tabItems = [
-    { name: "Home", href: "/workspace", icon: Home, active: pathname === "/workspace" || pathname === "/garage" },
+    { name: "Home", href: "/workspace", icon: Home, active: pathname === "/workspace" || pathname === "/garage" || pathname === "/preview/workspace" },
     { name: "Diagnose", href: diagnoseHref, icon: Activity, active: pathname.startsWith("/diagnose") || pathname.startsWith("/garage/diagnose") },
     { name: "Bikes", href: "/bikes", icon: Bike, active: pathname.startsWith("/bikes") },
     { name: "Garage", href: "/garage/bikes", icon: Warehouse, active: pathname.startsWith("/garage/bikes") },
@@ -128,7 +127,7 @@ export function Navigation() {
             <div className="relative" ref={desktopMoreRef}>
               <button type="button" className={cn("text-[13px] min-h-11", moreActive ? "text-foreground font-semibold" : "text-muted-foreground")} aria-label="More tools" aria-expanded={moreOpen} onClick={() => setMoreOpen(prev => !prev)}>More</button>
               {moreOpen && <div className="absolute top-full right-0 w-52 rounded-[14px] bg-card shadow-float">
-                {moreItems.map(item => <Link key={item.href} href={item.href} onClick={event => { setMoreOpen(false); if (privateRoute) { event.preventDefault(); window.location.assign(item.href) } }} prefetch={false} aria-current={isActiveRoute(pathname, item.href) ? 'page' : undefined} className="flex min-h-11 items-center gap-2 px-4 text-[15px] hover:bg-accent/60"><item.icon className="h-4 w-4" aria-hidden="true" />{item.name}</Link>)}
+                {moreItems.filter(item => item.href !== "/bikes" && item.href !== "/dtc").map(item => <Link key={item.href} href={item.href} onClick={event => { setMoreOpen(false); if (privateRoute) { event.preventDefault(); window.location.assign(item.href) } }} prefetch={false} aria-current={isActiveRoute(pathname, item.href) ? 'page' : undefined} className="flex min-h-11 items-center gap-2 px-4 text-[15px] hover:bg-accent/60"><item.icon className="h-4 w-4" aria-hidden="true" />{item.name}</Link>)}
               </div>}
             </div>
           </nav>
@@ -153,8 +152,8 @@ export function Navigation() {
         aria-label="Tabs"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-separator bg-nav-glass pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-[1.8] md:hidden"
       >
-        <div className="grid h-[60px] grid-cols-5">
-          {tabItems.map((item) => {
+        <div className="grid h-[60px] grid-cols-4">
+          {tabItems.filter(item => item.name !== "Bikes").map((item) => {
             const isActive = item.active;
             const Icon = item.icon;
             return (
@@ -165,7 +164,7 @@ export function Navigation() {
                 prefetch={!privateRoute && !item.href.startsWith("/garage")}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors",
+                  "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
                   isActive ? "text-primary" : "text-muted-foreground"
                 )}
               >
@@ -180,8 +179,8 @@ export function Navigation() {
               type="button"
               onClick={() => setMoreOpen((prev) => !prev)}
               className={cn(
-                "flex h-full w-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors",
-                moreOpen || moreActive ? "text-primary" : "text-muted-foreground"
+                "flex h-full w-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
+                moreOpen || moreActive || pathname.startsWith("/bikes") ? "text-primary" : "text-muted-foreground"
               )}
               aria-label="More navigation"
               aria-expanded={moreOpen}
@@ -191,7 +190,7 @@ export function Navigation() {
             </button>
 
             {moreOpen && (
-              <div className="absolute bottom-full right-2 mb-3 w-56 overflow-hidden rounded-[14px] bg-card shadow-float">
+              <div className="absolute bottom-full right-2 mb-3 w-56 max-h-[calc(100dvh-135px-env(safe-area-inset-bottom))] overflow-y-auto rounded-[14px] bg-card shadow-float">
                 {moreItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = isActiveRoute(pathname, item.href);

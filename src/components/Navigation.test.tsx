@@ -54,10 +54,10 @@ describe('Navigation', () => {
     expect(within(nav).getByRole('link', {name:'VIN Decoder'})).toHaveAttribute('href','/vin')
   })
 
-  it('renders four tabs plus More in the mobile tab bar', () => {
+  it('renders three tabs plus More in the mobile tab bar', () => {
     render(<Navigation />)
     const tabs = getTabBar()
-    for (const name of ['Home', 'Diagnose', 'Bikes', 'Garage']) {
+    for (const name of ['Home', 'Diagnose', 'Garage']) {
       expect(within(tabs).getByRole('link', { name })).toBeInTheDocument()
     }
     expect(within(tabs).getByLabelText('More navigation')).toBeInTheDocument()
@@ -70,14 +70,15 @@ describe('Navigation', () => {
     expect(within(tabs).queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
   })
 
-  it('More opens a menu with Glossary, Recalls, VIN Decoder and Admin', () => {
+  it('More opens a menu with Glossary, Recalls, VIN Decoder and motorcycle reference', () => {
     render(<Navigation />)
     fireEvent.click(screen.getByLabelText('More navigation'))
     const tabs = getTabBar()
     expect(within(tabs).getByRole('link', { name: 'Glossary' })).toHaveAttribute('href', '/glossary')
     expect(within(tabs).getByRole('link', { name: 'Recalls' })).toHaveAttribute('href', '/recalls')
     expect(within(tabs).getByRole('link', { name: 'VIN Decoder' })).toHaveAttribute('href', '/vin')
-    expect(within(tabs).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin')
+    expect(within(tabs).getByRole('link', { name: 'Motorcycle reference' })).toHaveAttribute('href', '/bikes')
+    expect(within(tabs).queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
   })
 
   it('More toggles aria-expanded', () => {
@@ -93,7 +94,7 @@ describe('Navigation', () => {
     render(<Navigation />)
     const more = screen.getByLabelText('More navigation')
     await user.click(more)
-    await user.click(within(getTabBar()).getByRole('link', { name: 'Admin' }))
+    await user.click(within(getTabBar()).getByRole('link', { name: 'Glossary' }))
     expect(more).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -120,7 +121,7 @@ describe('Navigation', () => {
     const home = within(getTabBar()).getByRole('link', { name: 'Home' })
     expect(home).toHaveAttribute('aria-current', 'page')
     expect(home).toHaveClass('text-primary')
-    const bikes = within(getTabBar()).getByRole('link', { name: 'Bikes' })
+    const bikes = within(getTabBar()).getByRole('link', { name: 'Garage' })
     expect(bikes).not.toHaveAttribute('aria-current')
     expect(bikes).toHaveClass('text-muted-foreground')
   })
@@ -128,7 +129,7 @@ describe('Navigation', () => {
   it('treats nested routes as active', () => {
     mockPathname.mockReturnValue('/bikes/abc-123')
     render(<Navigation />)
-    expect(within(getTabBar()).getByRole('link', { name: 'Bikes' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByLabelText('More navigation')).toHaveClass('text-primary')
     expect(within(getDesktopNav()).getByRole('link', { name: 'Bikes' })).toHaveAttribute('aria-current', 'page')
     expect(within(getTabBar()).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
   })

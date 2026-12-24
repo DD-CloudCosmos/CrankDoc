@@ -11,8 +11,8 @@ import { signUp, signIn, sendRecovery, setPassword, signOut, type AuthResult } f
 
 type Mode = 'sign-in' | 'sign-up' | 'recovery' | 'password'
 
-export function AccountForm({ signedIn = false, emailAddress, resetPassword = false, invalidLink = false, next = '/garage' }: {
-  signedIn?: boolean; emailAddress?: string; resetPassword?: boolean; invalidLink?: boolean; next?: string
+export function AccountForm({ signedIn = false, emailAddress, resetPassword = false, invalidLink = false, demo = false, next = '/garage' }: {
+  signedIn?: boolean; emailAddress?: string; resetPassword?: boolean; invalidLink?: boolean; demo?: boolean; next?: string
 }) {
   const [mode, setMode] = useState<Mode>(resetPassword ? 'password' : invalidLink ? 'recovery' : 'sign-in')
   const [email, setEmail] = useState('')
@@ -26,6 +26,7 @@ export function AccountForm({ signedIn = false, emailAddress, resetPassword = fa
     setMode(value); setError(''); setMessage(''); setPasswordValue(''); setVisible(false)
   }
   async function perform(action: Mode | 'sign-out') {
+    if (demo) { setMessage('This is a visual preview. Account creation and sign-in are disabled here.'); return }
     setBusy(true); setError(''); setMessage('')
     try {
       let result: AuthResult
@@ -55,6 +56,7 @@ export function AccountForm({ signedIn = false, emailAddress, resetPassword = fa
   const primary = mode === 'sign-up' ? 'Create account' : mode === 'recovery' ? 'Send recovery link' : mode === 'password' ? 'Save password' : 'Sign in'
   return (
     <section className="rounded-[20px] bg-card p-5 shadow-card sm:p-8">
+      {demo && <p role="note" className="mb-4 rounded-xl bg-caution-background p-3 text-sm text-caution-foreground">Account design preview. No credentials are sent.</p>}
       <div className="mb-5">
         <p className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground"><LockKeyhole aria-hidden className="h-4 w-4" /> Private workspace</p>
         <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.03em]">{signedIn && !resetPassword && !invalidLink ? 'Your account' : title}</h1>

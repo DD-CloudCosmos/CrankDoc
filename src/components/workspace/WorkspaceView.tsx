@@ -16,7 +16,7 @@ export function WorkspaceView({ bikes, jobs, demo = false }: { bikes: GarageBike
     {demo && <p role="note" className="mb-4 rounded-xl bg-caution-background p-3 text-sm text-caution-foreground">Design preview · Fictional bikes and case. This is not a signed-in account. Links open guest diagnosis.</p>}
     <header className="mb-5 flex items-center justify-between gap-3">
       <div><p className="mb-1 text-[13px] text-muted-foreground">Your private workshop</p><h1 className="text-[36px] font-semibold leading-none tracking-[-0.045em] sm:text-[44px]">Workshop</h1></div>
-      <a href="/account" className="flex min-h-11 items-center gap-1.5 rounded-full border border-separator px-3 text-[12px] font-medium text-muted-foreground"><Cloud aria-hidden className="h-4 w-4" /> {demo ? 'Sample' : 'Account'}</a>
+      <a href={demo ? "/preview/account" : "/account"} className="flex min-h-11 items-center gap-1.5 rounded-full border border-separator px-3 text-[12px] font-medium text-muted-foreground"><Cloud aria-hidden className="h-4 w-4" /> {demo ? 'Sample' : 'Account'}</a>
     </header>
     <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:gap-9">
       <div className="min-w-0 space-y-5">
