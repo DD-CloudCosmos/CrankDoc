@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a reviewed Git tree on isolated GCP staging, never deploy or modify IAM."""
+"""Build a reviewed Git tree on isolated GCP, never deploy or modify IAM."""
 import argparse
 import hashlib
 import json
@@ -25,9 +25,20 @@ parser.add_argument("--account", required=True)
 parser.add_argument("--tree", required=True, help="exact reviewed 40-character Git commit or tree SHA")
 parser.add_argument("--kind", choices=PATHS, required=True)
 parser.add_argument("--public-config", type=Path, help="JSON with only the four public browser settings")
+parser.add_argument("--production-project-approved", help="Exact reviewed production project ID; no deployment permitted")
+parser.add_argument("--approved-production-origin", help="Exact separately reviewed HTTPS production site origin")
 args = parser.parse_args()
-if not re.fullmatch(r"crankdoc-staging-[a-z0-9-]{1,14}", args.project) or not re.fullmatch(r"[a-f0-9]{40}", args.tree):
-    parser.error("Exact staging project and reviewed Git object required; production is intentionally unavailable")
+stage = bool(re.fullmatch(r"crankdoc-staging-[a-z0-9-]{1,14}", args.project))
+production = bool(re.fullmatch(r"crankdoc-production-[a-z0-9-]{1,9}", args.project)) and args.production_project_approved == args.project
+if not (stage or production) or not re.fullmatch(r"[a-f0-9]{40}", args.tree):
+    parser.error("Exact isolated project and reviewed Git object required; production needs explicit project approval")
+if stage and (args.production_project_approved or args.approved_production_origin):
+    parser.error("Production approvals cannot be applied to staging")
+if production and args.kind == "crankdoc" and (not args.approved_production_origin or not re.fullmatch(r"https://(?:[a-z0-9-]+\.)?crankdoc\.(?:com|app)", args.approved_production_origin)):
+    parser.error("Production web builds require a reviewed CrankDoc origin")
+if args.kind != "crankdoc" and args.approved_production_origin:
+    parser.error("Operator image builds never receive a site origin")
+environment = "staging" if stage else "production"
 if not re.fullmatch(r"[^\s@]+@[^\s@]+", args.account):
     parser.error("Specify an explicit Google account")
 project, kind = args.project, args.kind
@@ -38,7 +49,8 @@ if not re.fullmatch(r"[a-f0-9]{40}", tree):
 source = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", tree, "--", *PATHS[kind]], text=True).splitlines()
 if not source or any(re.search(r"(^|/)(\.env[^/]*|[^/]*\.pem|[^/]*\.key|[^/]*\.tfstate[^/]*|[^/]*credentials[^/]*\.json|[^/]*service-account[^/]*\.json)$", x, re.I) for x in source):
     parser.error("Unexpected private or credential-like file in build scope")
-tag = f"europe-west1-docker.pkg.dev/{project}/crankdoc/{kind}:{tree[:12]}-stage"
+suffix = "stage" if stage else "prod"
+tag = f"europe-west1-docker.pkg.dev/{project}/crankdoc/{kind}:{tree[:12]}-{suffix}"
 dockerfile = "Dockerfile.gcp" if kind == "crankdoc" else f"Dockerfile.{kind}"
 docker_args = ["build", "-f", dockerfile, "-t", tag]
 if kind == "crankdoc":
@@ -47,11 +59,13 @@ if kind == "crankdoc":
     cfg = json.loads(args.public_config.read_text())
     if not isinstance(cfg, dict) or set(cfg) != set(public_keys) or any(not isinstance(v, str) or not v or len(v)>300 or "\n" in v for v in cfg.values()):
         parser.error("Only exact nonsecret public browser config keys accepted")
-    if not re.fullmatch(r"https://crankdoc-web-[0-9]+\.europe-west1\.run\.app", cfg["SITE_URL"]):
+    if stage and not re.fullmatch(r"https://crankdoc-web-[0-9]+\.europe-west1\.run\.app", cfg["SITE_URL"]):
         parser.error("Expected staging Cloud Run origin")
+    if production and cfg["SITE_URL"] != args.approved_production_origin:
+        parser.error("Production browser config must match the reviewed origin")
     if cfg["FIREBASE_AUTH_DOMAIN"] != cfg["SITE_URL"].removeprefix("https://"):
         parser.error("Expected matching same-origin Firebase auth helper")
-    cfg.update(FIREBASE_PROJECT_ID=project, CRANKDOC_ENVIRONMENT="staging")
+    cfg.update(FIREBASE_PROJECT_ID=project, CRANKDOC_ENVIRONMENT=environment)
     for k, v in cfg.items():
         docker_args += ["--build-arg", f"NEXT_PUBLIC_{k}={v}"]
 elif args.public_config is not None:

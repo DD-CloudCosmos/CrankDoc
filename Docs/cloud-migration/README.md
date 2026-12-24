@@ -138,8 +138,8 @@ for legacy recovery; do not run them against the native environment.
 `scripts/cloud-migration/submit-native-stage-build.py` submits a reviewed exact
 Git tree/commit to the existing native Cloud Build identity, using explicit
 project/account, file allowlists, an immutable artifact tag and exact private
-source generation. It deliberately refuses production, does not change IAM,
-and never deploys. Invoke with `--project crankdoc-staging-... --account
+source generation. It never deploys or changes IAM. Production builds additionally
+require the exact reviewed production project using `--production-project-approved` and, for the web image, the reviewed `--approved-production-origin` matching the public browser config. Invoke with `--project crankdoc-staging-... --account
 <approved-user> --tree <40-character-sha> --kind crankdoc|maintenance|reference`.
 For the web build only, provide a temporary JSON via `--public-config` with
 `SITE_URL`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, and `FIREBASE_APP_ID`
@@ -211,3 +211,24 @@ Sources: [Cloud SQL prices](https://cloud.google.com/sql/pricing),
 [Cloud Run custom domains](https://docs.cloud.google.com/run/docs/mapping-custom-domains),
 [Firebase Hosting cookie handling](https://firebase.google.com/docs/hosting/manage-cache).
 Confirm the exact approved project billing currency and budget before provisioning.
+
+
+### Approved production preparation
+
+On 24 December the owner approved the estimated €85–€105/month low-traffic
+production budget. Create a separate production project, use the same authorized
+billing account with a project-specific €105 actual/forecast budget alert,
+and retain a private versioned regional Terraform backend. Provision the
+dedicated single-zone database, restricted runtime/operator/build identities and
+private storage with public signups and the public frontend disabled. The
+budget is an alert, not a hard cap. No source DNS or production traffic changes
+without the final cutover review.
+
+Recheck live source table digests, source auth count and storage inventory
+before importing the exact verified snapshot; repeat the final source check
+before cutover. Use the existing native release builder with
+`--production-project-approved <exact-project-id>`; for the web image add
+`--approved-production-origin <reviewed-origin>`. This validates the production
+project and same-origin public browser config, uploads only selected reviewed Git
+tree source, pins the object generation, uses the dedicated build account,
+and never deploys. Never pass admin credentials or provider secrets into builds.
