@@ -58,7 +58,7 @@ export function NativeAccountForm({signedIn,emailAddress,next,providers,registra
     <p className="my-4 text-[15px] leading-relaxed text-muted-foreground">Keep your bikes and diagnostic work private, and open them on your other devices.</p>
     {error&&<p role="alert" className="mb-4 rounded-xl bg-danger-background p-3 text-danger-foreground text-sm">{error}</p>}
     {message&&<p role="status" className="mb-4 rounded-xl bg-secondary p-3 text-sm">{message}</p>}
-    {signedIn?<div className="space-y-3"><p className="text-sm break-all text-muted-foreground">{emailAddress}</p><Button asChild size="lg" className="h-14 w-full justify-between"><a href="/garage">Open workshop <ArrowRight/></a></Button><Button disabled={busy} className="w-full" variant="outline" onClick={()=>void logout()}>{busy?'Signing out…':'Sign out'}</Button></div>:
+    {signedIn?<div className="space-y-3"><p className="text-sm break-all text-muted-foreground">{emailAddress}</p><Button disabled={busy} className="w-full" variant="outline" onClick={()=>void logout()}>{busy?'Signing out…':'Sign out'}</Button><a href="/garage" className="flex min-h-11 items-center justify-center text-sm font-medium text-link">Back to workshop</a></div>:
       <>
       {mode!=='recover'&&providers.length>0&&<div className="mb-5 space-y-3">
         {providers.map(provider=><Button type="button" key={provider} disabled={busy} variant="outline" className="h-12 w-full justify-between" onClick={()=>void social(provider)}>Continue with {provider==='google'?'Google':'Apple'}<ArrowRight aria-hidden/></Button>)}

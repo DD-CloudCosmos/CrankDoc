@@ -31,14 +31,15 @@ const moreItems = [
   { name: "Glossary", href: "/glossary", icon: BookOpen },
   { name: "Recalls", href: "/recalls", icon: AlertTriangle },
   { name: "VIN Decoder", href: "/vin", icon: ScanLine },
-  { name: "Your account", href: "/account", icon: UserRound },
+  { name: "Your account", href: "/account?manage=1", icon: UserRound },
   { name: "About CrankDoc", href: "/", icon: BookText },
 ];
 
 /** A route is active for its own path and any nested path (e.g. /bikes/123). */
 function isActiveRoute(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const route=href.split("?")[0];
+  if (route === "/") return pathname === "/";
+  return pathname === route || pathname.startsWith(`${route}/`);
 }
 
 export function Navigation() {
