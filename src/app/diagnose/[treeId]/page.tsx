@@ -130,7 +130,7 @@ export default async function DiagnoseTreePage({ params, searchParams }: PagePro
       </div>
 
       {!tree.motorcycle_id && <p className="mb-4 rounded-[14px] bg-caution-background p-3 text-[15px] text-caution-foreground">This is general troubleshooting, not an exact-model procedure. Confirm the components and manufacturer specifications before work.</p>}
-      <TreeWalker key={`${tree.id}:${bikeId ?? 'general'}`} treeData={treeData} treeTitle={tree.title} guideId={tree.id} bikeId={bikeId ?? undefined} bikeName={motorcycleName ?? undefined} showTitle={false} />
+      <TreeWalker key={`${tree.id}:${bikeId ?? 'general'}`} treeData={treeData} treeTitle={tree.title} guideId={tree.id} guideScope={tree.motorcycle_id ? 'model-specific' : 'general'} bikeId={bikeId ?? undefined} bikeName={motorcycleName ?? undefined} showTitle={false} />
     </PageContainer>
   )
 }

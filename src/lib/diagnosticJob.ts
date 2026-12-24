@@ -1,5 +1,6 @@
 import type { DecisionTreeData } from '@/types/database.types'
 
+export type GuideScope = 'general' | 'model-specific' | 'unknown'
 export type JobOutcome = 'unconfirmed' | 'resolved' | 'needs-mechanic'
 export interface DiagnosticJob {
   history: string[]
@@ -53,8 +54,16 @@ export function restoreJob(raw: string | null, data: DecisionTreeData): Diagnost
     return { ...newJob(data), history: path, observations, outcome, photo, outcomeNote: typeof stored.outcomeNote === 'string' ? stored.outcomeNote.slice(0,2000) : '', startedAt: validDate(stored.startedAt) ? stored.startedAt! : new Date().toISOString(), updatedAt: validDate(stored.updatedAt) ? stored.updatedAt! : new Date().toISOString() }
   } catch { return null }
 }
-export function buildJobReport(job: DiagnosticJob, data: DecisionTreeData, title: string, bikeName?: string): string {
-  const lines = ['CrankDoc diagnostic job card', `Guide: ${title}`, `Bike: ${bikeName ?? 'Not specified'}`, `Started: ${job.startedAt}`, `Updated: ${job.updatedAt}`, '']
+export function buildJobReport(job: DiagnosticJob, data: DecisionTreeData, title: string, guideScope: GuideScope, bikeName?: string): string {
+  // The guide association determines scope, never the rider's selected bike.
+  const scopeText = guideScope === 'general'
+    ? 'General troubleshooting; the bike is context only, not an exact-model procedure.'
+    : guideScope === 'model-specific'
+      ? bikeName
+        ? 'Model-specific guide for the listed bike; verify the exact variant and specifications.'
+        : 'Model-specific guide; model name unavailable, verify applicability before use.'
+      : 'Not established; verify applicability before use.'
+  const lines = ['CrankDoc diagnostic job card', `Guide: ${title}`, `Guide scope: ${scopeText}`, `Bike: ${bikeName ?? 'Not specified'}`, `Started: ${job.startedAt}`, `Updated: ${job.updatedAt}`, '']
   const byId = new Map(data.nodes.map(node => [node.id, node]))
   job.history.forEach((id, index) => {
     const node = byId.get(id)

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import DiagnoseTreePage from './page'
+import * as diagnosticJob from '@/lib/diagnosticJob'
 import { createServerClient } from '@/lib/supabase/server'
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -133,6 +134,34 @@ describe('DiagnoseTreePage', () => {
     render(await DiagnoseTreePage({ params: Promise.resolve({ treeId: 'tree-universal' }), searchParams: Promise.resolve({ bike: 'moto-1' }) }))
     expect(screen.getByText('Honda CBR600RR · 2007–2012 · General guide')).toBeInTheDocument()
     expect(screen.getByRole('link', {name:/back to symptoms/i})).toHaveAttribute('href','/diagnose?bike=moto-1')
+  })
+
+  it.each([
+    { tree: mockUniversalTree, bike: 'moto-1', scope: 'General troubleshooting; the bike is context only' },
+    { tree: mockTreeRow, bike: 'different-requested-bike', scope: 'Model-specific guide for the listed bike' },
+  ])('exports the guide association rather than inferring scope from bike context ($scope)', async ({ tree, bike, scope }) => {
+    vi.mocked(createServerClient).mockReturnValue(makeClientForTree(tree) as never)
+    const report = vi.spyOn(diagnosticJob, 'buildJobReport')
+    const originalURL = URL
+    vi.stubGlobal('URL', class extends originalURL {
+      static createObjectURL = vi.fn(() => 'blob:fictional')
+      static revokeObjectURL = vi.fn()
+    })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    vi.useFakeTimers()
+    try {
+      render(await DiagnoseTreePage({ params: Promise.resolve({ treeId: tree.id }), searchParams: Promise.resolve({ bike }) }))
+      fireEvent.click(screen.getByRole('button', { name: 'Export job report' }))
+      expect(click).toHaveBeenCalledOnce()
+      expect(report.mock.results[0]?.value).toContain(`Guide scope: ${scope}`)
+      expect(report.mock.results[0]?.value).toContain('Bike: Honda CBR600RR')
+      vi.runAllTimers()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+      report.mockRestore()
+      click.mockRestore()
+    }
   })
 
   it('renders step indicator at step 3', async () => {
