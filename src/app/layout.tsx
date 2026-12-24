@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { Navigation } from "@/components/Navigation";
+import { AppFrame } from "@/components/AppFrame";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { Analytics } from "@/components/Analytics";
@@ -69,10 +69,7 @@ export default function RootLayout({
         </a>
         <JsonLd data={generateWebApplicationSchema()} />
         <OfflineIndicator />
-        <div className="flex min-h-screen flex-col">
-          <Navigation />
-          <main id="main-content" className="flex-1 pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
-        </div>
+        <AppFrame>{children}</AppFrame>
         <InstallPrompt />
         <ServiceWorkerRegistration />
         <Analytics />

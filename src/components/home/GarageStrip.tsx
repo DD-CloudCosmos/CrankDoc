@@ -1,74 +1,59 @@
 'use client'
 
 import Link from 'next/link'
-import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Plus, ChevronRight } from 'lucide-react'
 import { BikeThumb } from '@/components/BikeThumb'
+import { GroupedList, ListRow } from '@/components/ui/grouped-list'
 import { useGarage } from '@/hooks/useGarage'
 import { garageBikeVariant, type GarageBikeOption } from '@/lib/garage'
 
 interface GarageStripProps {
   bikes: GarageBikeOption[]
+  /** When supplied by Home, allow a visitor to opt in to setup. */
+  onEdit?: () => void
 }
 
-/**
- * "Your Garage" on the home page: the bikes saved during onboarding, each with
- * a shortcut into Diagnose. Renders nothing until onboarding has run.
- */
-export function GarageStrip({ bikes }: GarageStripProps) {
+export function GarageStrip({ bikes, onEdit }: GarageStripProps) {
   const { garage, reopenOnboarding } = useGarage()
+  if (!garage || (!garage.onboarded && !onEdit)) return null
 
-  if (!garage || !garage.onboarded) return null
+  const myBikes = bikes.filter(bike => garage.bikeIds.includes(bike.id))
+  const edit = onEdit ?? reopenOnboarding
 
-  const myBikes = bikes.filter((bike) => garage.bikeIds.includes(bike.id))
+  function row(bike: GarageBikeOption) {
+    return (
+      <Link key={bike.id} href={`/diagnose?bike=${bike.id}`}
+        aria-label={['Diagnose', bike.make, bike.model, garageBikeVariant(bike)].filter(Boolean).join(' ')}
+        className="flex min-h-[64px] items-center gap-3 border-b border-separator px-4 py-2 last:border-b-0 hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none">
+        <BikeThumb imageUrl={bike.imageUrl} alt="" className="h-11 w-14 shrink-0 rounded-[8px]" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-medium leading-snug">{bike.make} {bike.model}</span>
+          <span className="block text-[13px] leading-snug text-muted-foreground">
+            {garageBikeVariant(bike) && <span>{garageBikeVariant(bike)} · </span>}
+            <span>{bike.treeCount ? `${bike.treeCount} model-specific ${bike.treeCount === 1 ? 'guide' : 'guides'}` : 'General guidance'}</span>
+          </span>
+        </span>
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Link>
+    )
+  }
 
   return (
-    <section aria-labelledby="garage-title" className="px-[22px] pt-8">
-      <div className="mx-auto max-w-[1024px]">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 id="garage-title" className="text-[22px] font-semibold tracking-[-0.02em]">
-            Your Garage
-          </h2>
-          <button type="button" onClick={reopenOnboarding} className="min-h-[44px] text-[17px] text-link hover:underline">
-            Edit
-          </button>
-        </div>
-
-        {myBikes.length === 0 ? (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-card p-5 shadow-card">
-            <p className="text-[15px] text-muted-foreground">Add your bikes to jump straight to their guides.</p>
-            <Button variant="secondary" size="sm" onClick={reopenOnboarding}>
-              <Plus aria-hidden="true" /> Add a bike
-            </Button>
-          </div>
-        ) : (
-          <ul className="-mx-[22px] mt-2 flex snap-x gap-4 overflow-x-auto px-[22px] pb-2">
-            {myBikes.map((bike) => (
-              <li key={bike.id} className="w-[280px] shrink-0 snap-start overflow-hidden rounded-[20px] bg-card shadow-card">
-                <BikeThumb
-                  imageUrl={bike.imageUrl}
-                  alt={bike.imageAlt ?? `${bike.make} ${bike.model}`}
-                  className="h-[150px] w-full rounded-none"
-                />
-                <div className="flex items-center gap-3 p-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] text-muted-foreground">{[bike.make, garageBikeVariant(bike)].filter(Boolean).join(' · ')}</div>
-                    <div className="truncate text-[20px] font-semibold tracking-[-0.02em]">{bike.model}</div>
-                    <div className="text-[13px] text-muted-foreground">
-                      {bike.treeCount ? `${bike.treeCount} model-specific ${bike.treeCount === 1 ? 'guide' : 'guides'}` : 'Explore general guidance'}
-                    </div>
-                  </div>
-                  <Button asChild size="sm">
-                    <Link href={`/diagnose?bike=${bike.id}`} aria-label={["Diagnose", bike.make, bike.model, garageBikeVariant(bike)].filter(Boolean).join(" ")}>
-                      Diagnose
-                    </Link>
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+    <section aria-labelledby="garage-title">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="garage-title" className="text-[20px] font-semibold tracking-[-0.02em]">Your Garage</h2>
+        {myBikes.length > 0 && <button id="garage-edit" type="button" onClick={edit} className="min-h-11 px-2 text-[15px] font-medium text-link">Edit</button>}
       </div>
+      {myBikes.length ? (
+        <div className="mt-1 space-y-2">
+          <GroupedList>{myBikes.slice(0, 3).map(row)}</GroupedList>
+          {myBikes.length > 3 && <details className="text-[15px]"><summary className="min-h-11 cursor-pointer py-3 text-link">Show {myBikes.length - 3} more bikes</summary><GroupedList>{myBikes.slice(3).map(row)}</GroupedList></details>}
+        </div>
+      ) : (
+        <GroupedList className="mt-2">
+          <ListRow label="Add a bike" subtitle="Optional. Jump straight to your guides." leading={<Plus aria-hidden="true" className="h-5 w-5 text-muted-foreground" />} chevron onClick={edit} buttonProps={{ id: "garage-edit", "aria-label": "Add a bike" }} />
+        </GroupedList>
+      )}
     </section>
   )
 }

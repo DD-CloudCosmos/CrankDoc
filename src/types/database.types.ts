@@ -28,6 +28,18 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      garage_bikes: {
+        Row: { id: string; owner_id: string; motorcycle_id: string | null; make: string; model: string; year: number | null; nickname: string; created_at: string }
+        Insert: { id: string; owner_id: string; motorcycle_id: string | null; make: string; model: string; year?: number | null; nickname?: string; created_at?: string }
+        Update: { motorcycle_id?: string | null; make?: string; model?: string; year?: number | null; nickname?: string }
+        Relationships: []
+      }
+      synced_diagnostic_jobs: {
+        Row: { id: string; owner_id: string; garage_bike_id: string | null; catalogue_bike_id: string | null; guide_id: string; title: string; bike_name: string | null; guide_scope: 'general' | 'model-specific'; progress: Json; revision: number; started_at: string; updated_at: string; outcome: 'unconfirmed' | 'resolved' | 'needs-mechanic'; steps: number }
+        Insert: { id: string; owner_id: string; garage_bike_id: string | null; catalogue_bike_id: string | null; guide_id: string; title: string; bike_name: string | null; guide_scope: 'general' | 'model-specific'; progress: Json; revision?: number; started_at?: string; updated_at?: string }
+        Update: { progress?: Json; revision?: number; updated_at?: string }
+        Relationships: []
+      }
       motorcycles: {
         Row: {
           id: string

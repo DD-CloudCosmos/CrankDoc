@@ -1,5 +1,6 @@
 // Bump on every visual redesign so installed apps drop stale pages
-const CACHE_NAME = 'crankdoc-v4'
+const PRIVATE_PATHS = ['/workspace', '/garage', '/account', '/auth', '/api/garage']
+const CACHE_NAME = 'crankdoc-v5'
 const STATIC_ASSETS = [
   '/',
   '/diagnose',
@@ -26,13 +27,16 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/api/admin/') || url.pathname === '/api/vin') return
 
+  // Cookie-dependent routes, including RSC prefetches, must never be cached.
+  if (PRIVATE_PATHS.some(path => url.pathname === path || url.pathname.startsWith(path + '/'))) return
+
   // Network-first for cacheable API routes
   if (CACHEABLE_API_PATHS.some((path) => url.pathname.startsWith(path))) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
           // Clone and cache successful responses
-          if (response.ok) {
+          if (response.ok && !/(private|no-store)/i.test(response.headers?.get('cache-control') ?? '')) {
             const cloned = response.clone()
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, cloned)
@@ -50,7 +54,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !/(private|no-store)/i.test(response.headers?.get('cache-control') ?? '')) {
             const cloned = response.clone()
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, cloned)
@@ -77,7 +81,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !/(private|no-store)/i.test(response.headers?.get('cache-control') ?? '')) {
             const cloned = response.clone()
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, cloned)

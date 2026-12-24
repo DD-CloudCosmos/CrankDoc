@@ -189,10 +189,14 @@ describe('TreeWalker', () => {
     const user = userEvent.setup()
     const view = render(<TreeWalker guideId="test-guide" bikeId="test-bike" treeData={mockTreeData} treeTitle="Starting" />)
     await user.click(screen.getByText('Yes, it cranks'))
+    const jobSummary = screen.getByText('Diagnostic job card').closest('summary')!
+    expect(jobSummary.closest('details')).not.toHaveAttribute('open')
+    await user.click(jobSummary)
     await user.type(screen.getByRole('textbox', { name: /measurement or observation/i }), '12.4 V')
     view.unmount()
     render(<TreeWalker guideId="test-guide" bikeId="test-bike" treeData={mockTreeData} treeTitle="Starting" />)
     expect(screen.getByText('Check battery voltage')).toBeInTheDocument()
+    await user.click(screen.getByText('Diagnostic job card').closest('summary')!)
     expect(screen.getByRole('textbox', { name: /measurement or observation/i })).toHaveValue('12.4 V')
   })
 
@@ -217,12 +221,16 @@ describe('TreeWalker', () => {
   it('shows the answers given so far', async () => {
     const user = userEvent.setup()
     render(<TreeWalker treeData={mockTreeData} treeTitle="Engine Won't Start" />)
-    expect(screen.queryByRole('heading', { name: 'Your answers' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Your answers/)).not.toBeInTheDocument()
 
     await user.click(screen.getByText('Yes, it cranks'))
     await user.click(screen.getByRole('button', { name: /continue/i }))
 
-    const trail = screen.getByRole('heading', { name: 'Your answers' }).closest('section')!
+    const summary = screen.getByText('Your answers (2)')
+    const trail = summary.closest('details')!
+    expect(trail).not.toHaveAttribute('open')
+    await user.click(summary)
+    expect(trail).toHaveAttribute('open')
     expect(trail).toHaveTextContent('Yes, it cranks')
     expect(trail).toHaveTextContent('Check battery voltage')
   })

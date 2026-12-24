@@ -49,7 +49,7 @@ describe('service worker', () => {
   })
 
   it('uses a cache version newer than the pre-makeover cache', () => {
-    expect(sw.source).toContain("const CACHE_NAME = 'crankdoc-v4'")
+    expect(sw.source).toContain("const CACHE_NAME = 'crankdoc-v5'")
   })
 
   it('serves page navigations from the network first and caches them', async () => {
@@ -78,6 +78,19 @@ describe('service worker', () => {
       expect(await sw.dispatchFetch(url,'navigate')).toBeUndefined()
     }
     expect(await sw.dispatchFetch('https://crankdoc.app/api/search','cors','POST')).toBeUndefined()
+    expect(sw.cache.put).not.toHaveBeenCalled()
+  })
+
+  it('does not intercept or cache private workspace and auth requests', async () => {
+    for (const path of ['/workspace', '/workspace?_rsc=x','/garage','/garage/diagnose/123','/account','/auth/callback','/api/garage/jobs']) {
+      expect(await sw.dispatchFetch('https://crankdoc.app'+path,'navigate')).toBeUndefined()
+    }
+    expect(sw.cache.put).not.toHaveBeenCalled()
+  })
+
+  it('does not cache responses explicitly marked private or no-store', async () => {
+    sw.fetchMock.mockResolvedValue({...okResponse,headers:new Headers({'Cache-Control':'private, no-store'})})
+    await sw.dispatchFetch('https://crankdoc.app/', 'navigate')
     expect(sw.cache.put).not.toHaveBeenCalled()
   })
 

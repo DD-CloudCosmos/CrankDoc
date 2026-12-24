@@ -1,133 +1,57 @@
 import Link from 'next/link'
-import { ChevronRight, WifiOff, Smartphone, Lock } from 'lucide-react'
+import Image from 'next/image'
+import { ArrowRight, ShieldCheck, Wrench, ClipboardCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { BikeThumb } from '@/components/BikeThumb'
-import { Onboarding } from '@/components/Onboarding'
-import { GarageStrip } from '@/components/home/GarageStrip'
-import { ProductWindow } from '@/components/home/ProductWindow'
-import { HomeHighlights } from '@/components/home/HomeHighlights'
-import { SafeDisclaimer } from '@/components/SafeDisclaimer'
-import { getGarageBikeData } from '@/lib/garageBikes.server'
 
-// Bike list changes rarely; refresh it at most hourly
-export const revalidate = 3600
+export const metadata = {
+  title: 'CrankDoc — Guided motorcycle diagnostics',
+  description: 'Find the fault one check at a time. Guided motorcycle and scooter diagnostics, model-specific reference where available, and a private workshop workspace.',
+}
 
-const GARAGE_FEATURES = [
-  { icon: WifiOff, title: 'Limited offline access.', body: "Previously cached pages may work without signal; check your connection before relying on them." },
-  { icon: Smartphone, title: 'Add to Home Screen.', body: 'Installs like an app. No app store, no updates to wait for.' },
-  { icon: Lock, title: 'No account. Ever.', body: 'Your garage lives on your device. Nothing to sign up for.' },
-]
-
-export default async function Home() {
-  const { bikes, universalTreeCount } = await getGarageBikeData()
-  const featuredBikes = bikes.filter((bike) => bike.imageUrl).slice(0, 4)
-
+export default function LandingPage() {
   return (
-    <div className="bg-card">
-      <Onboarding bikes={bikes} universalTreeCount={universalTreeCount} />
-
-      {/* Returning users see their bikes first */}
-      <div className="bg-background">
-        <GarageStrip bikes={bikes} />
-      </div>
-
-      {/* Hero */}
-      <section className="px-[22px] pb-4 pt-16 text-center sm:pt-[88px]" style={{ animation: 'riseIn 0.6s ease-out both' }}>
-        <p className="text-[21px] font-semibold text-[#F2581C]">CrankDoc</p>
-        <h1 className="mx-auto mt-2.5 max-w-[900px] text-[44px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[64px] lg:text-[80px]">
-          Every fault has a reason.
-          <br />
-          Find it.
-        </h1>
-        <p className="mx-auto mt-5 max-w-[640px] text-[19px] leading-snug tracking-[-0.015em] text-muted-foreground sm:text-[24px]">
-          Step-by-step motorcycle and scooter troubleshooting. Free, no account, with model-specific guides where available.
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3.5">
-          <Button asChild>
-            <Link href="/diagnose">Start diagnosing</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/dtc">Look up a code</Link>
-          </Button>
-          <Button asChild variant="outline"><Link href="/roadside">Roadside check</Link></Button>
+    <div className="mx-auto max-w-[1280px] px-4 pb-10 pt-3 sm:px-7 sm:pt-6">
+      <section aria-labelledby="landing-title" className="relative isolate overflow-hidden rounded-[24px] bg-[#121619] text-[#F5F5F7]">
+        {/* Editorial illustration only: never a technical reference image. */}
+        <Image src="/images/workshop-hero.webp" alt="" width={1600} height={900} priority sizes="(max-width: 767px) 100vw, 65vw"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[72%_center] opacity-90 md:left-auto md:w-[74%] md:object-center" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#121619] via-[#121619]/95 to-[#121619]/25 md:bg-gradient-to-r md:from-[#121619] md:via-[#121619]/95 md:to-transparent" />
+        <div className="relative flex min-h-[530px] max-w-[660px] flex-col justify-end px-6 pb-7 pt-[200px] sm:px-9 sm:pb-10 md:min-h-[470px] md:justify-center md:px-12 md:py-12">
+          <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#B8C0C7]">Motorcycle diagnostics</p>
+          <h1 id="landing-title" className="max-w-[13ch] text-[clamp(38px,8vw,64px)] md:max-w-none font-semibold leading-[0.99] tracking-[-0.045em]">
+            Find the fault.<br /><span className="text-[#C4CBD0]">One check at a time.</span>
+          </h1>
+          <p className="mt-4 max-w-[360px] text-[16px] leading-relaxed text-[#D0D5D9] sm:text-[18px]">
+            Guided checks help you narrow down possible causes, with clear safety guidance along the way.
+          </p>
+          <div className="mt-6 flex w-full max-w-[380px] flex-col gap-3">
+            <Button asChild size="lg" className="h-14 w-full justify-between px-5">
+              <Link href="/diagnose">Start a diagnosis <ArrowRight aria-hidden="true" /></Link>
+            </Button>
+            <Link href="/workspace" className="inline-flex min-h-11 items-center justify-center rounded-full text-[15px] font-medium text-[#E4E7EA] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-white">Open workspace</Link>
+          </div>
+          <p className="mt-2 text-center text-[12px] text-[#BBC4CA] md:text-left">No account required to begin.</p>
         </div>
       </section>
 
-      <div className="px-[22px] pt-12 sm:pt-16">
-        <ProductWindow />
-      </div>
-      <section aria-labelledby="fault-lab-title" className="mx-auto mt-10 max-w-[850px] rounded-[20px] bg-background p-6 text-center shadow-card">
-        <h2 id="fault-lab-title" className="text-[26px] font-semibold">Understand the fault, not just the code.</h2>
-        <p className="mt-2 text-[17px] text-muted-foreground">Experiment with the 2008 Honda CB1000R brake-light circuit in a virtual Electrical Fault Lab. No adapter or real wiring changes needed.</p>
-        <Button asChild variant="outline" className="mt-4"><Link href="/bikes/honda-cb1000r-sc60/brake-light?mode=explore">Try the Electrical Fault Lab</Link></Button>
-      </section>
-
-      <div className="mt-24 bg-background sm:mt-32">
-        <HomeHighlights />
-      </div>
-
-      {/* Made for the garage */}
-      <section aria-labelledby="garage-features-title" className="bg-black px-[22px] py-24 text-center text-[#F5F5F7] sm:py-28">
-        <h2 id="garage-features-title" className="mx-auto max-w-[820px] text-[40px] font-semibold leading-[1.07] tracking-[-0.028em] sm:text-[56px]">
-          Made for the garage.
-          <br />
-          <span className="text-[#86868B]">Not the office.</span>
-        </h2>
-        <div className="mx-auto mt-16 grid max-w-[960px] grid-cols-1 gap-10 text-left sm:grid-cols-3">
-          {GARAGE_FEATURES.map(({ icon: Icon, title, body }) => (
-            <div key={title}>
-              <Icon aria-hidden="true" className="h-[34px] w-[34px]" strokeWidth={1.6} />
-              <h3 className="mt-4 text-[21px] font-semibold">{title}</h3>
-              <p className="mt-2 text-[17px] leading-relaxed text-[#A1A1A6]">{body}</p>
-            </div>
+      <section aria-labelledby="workflow-title" className="mx-auto mt-8 max-w-[1040px] sm:mt-12">
+        <h2 id="workflow-title" className="text-[22px] font-semibold tracking-[-0.02em]">From symptom to next step.</h2>
+        <div className="mt-4 divide-y divide-separator sm:grid sm:grid-cols-3 sm:gap-8 sm:divide-y-0">
+          {[
+            { icon: Wrench, title: 'Choose your bike', copy: 'Find model-specific guidance where available, or start with clearly labelled general checks.' },
+            { icon: ShieldCheck, title: 'Work through the checks', copy: 'Answer one question at a time, with visible experience and safety warnings.' },
+            { icon: ClipboardCheck, title: 'Record what you find', copy: 'Keep observations and results so you can pick up where you left off.' },
+          ].map(({ icon: Icon, title, copy }) => (
+            <article key={title} className="flex items-start gap-3 py-4 sm:block sm:py-0">
+              <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.7} />
+              <div><h3 className="text-[16px] font-semibold sm:mt-3">{title}</h3><p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{copy}</p></div>
+            </article>
           ))}
         </div>
       </section>
-
-      {/* Bikes */}
-      {featuredBikes.length > 0 && (
-        <section aria-labelledby="bikes-title" className="px-[22px] pb-10 pt-24 sm:pt-28">
-          <div className="mx-auto max-w-[1024px]">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 id="bikes-title" className="text-[40px] font-semibold leading-[1.07] tracking-[-0.028em] sm:text-[56px]">
-                Find your ride.
-              </h2>
-              <Link href="/bikes" className="inline-flex items-center text-[17px] text-link hover:underline">
-                See all {bikes.length} models <ChevronRight aria-hidden="true" className="h-4 w-4" />
-              </Link>
-            </div>
-            <ul className="mt-9 grid grid-cols-2 gap-5 lg:grid-cols-4">
-              {featuredBikes.map((bike) => (
-                <li key={bike.id}>
-                  <Link href={`/bikes/${bike.id}`} className="group block">
-                    <BikeThumb
-                      imageUrl={bike.imageUrl}
-                      alt={bike.imageAlt ?? `${bike.make} ${bike.model}`}
-                      className="aspect-[4/3] w-full rounded-[20px] transition-opacity group-hover:opacity-90"
-                    />
-                    <div className="mt-3 text-[13px] text-muted-foreground">{bike.make}</div>
-                    <div className="text-[19px] font-semibold">{bike.model}</div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
-
-      {/* Closing CTA */}
-      <section className="px-[22px] pb-24 pt-20 text-center sm:pb-28">
-        <h2 className="text-[40px] font-semibold leading-[1.07] tracking-[-0.028em] sm:text-[56px]">Ready when your bike isn&apos;t.</h2>
-        <Button asChild className="mt-7">
-          <Link href="/diagnose">Start diagnosing</Link>
-        </Button>
-      </section>
-
-      <div className="bg-background px-[22px] py-8">
-        <div className="mx-auto max-w-[1024px]">
-          <SafeDisclaimer />
-        </div>
-      </div>
+      <footer className="mx-auto mt-6 max-w-[1040px] border-t border-separator pt-4 text-[13px] leading-relaxed text-muted-foreground">
+        Diagnostic guidance, not a certified diagnosis. Follow manufacturer procedures and seek qualified help for safety-critical work.
+      </footer>
     </div>
   )
 }
