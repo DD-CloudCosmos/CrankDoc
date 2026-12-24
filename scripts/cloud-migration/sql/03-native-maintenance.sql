@@ -8,7 +8,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='crankdoc_maintenance') THEN RAISE EXCEPTION 'Maintenance role already exists; inspect migration state'; END IF;
 END $guard$;
 CREATE ROLE crankdoc_maintenance NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-GRANT USAGE ON SCHEMA public,extensions TO crankdoc_maintenance;
+GRANT USAGE ON SCHEMA public TO crankdoc_maintenance;
 DO $roles$
 DECLARE t text;
 BEGIN
