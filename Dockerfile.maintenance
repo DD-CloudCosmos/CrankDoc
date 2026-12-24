@@ -1,0 +1,13 @@
+# Private, manually executed Cloud Run Job. No credentials in build layers,
+# no web endpoint, and the native maintenance default is read-only verification.
+FROM node:22.22.1-bookworm-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json tsconfig.maintenance.json ./
+COPY scripts/native-maintenance ./scripts/native-maintenance
+COPY src/lib/rag ./src/lib/rag
+ENV NODE_ENV=production
+USER node
+ENTRYPOINT ["node","--import","tsx","scripts/native-maintenance/cli.ts"]
+CMD ["verify"]

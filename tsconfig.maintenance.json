@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"incremental": false},
+  "include": ["scripts/native-maintenance/**/*.ts", "src/lib/rag/**/*.ts"],
+  "exclude": ["node_modules", "**/*.test.ts"]
+}

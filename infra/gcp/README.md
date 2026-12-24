@@ -1,6 +1,6 @@
 # CrankDoc Google Cloud infrastructure candidate
 
-Not applied. Use a new dedicated project for each environment, with billing/account ownership verified and an explicitly approved region-specific cost estimate. This root requires project, environment, billable-resources approval, tier, availability and frontend origin. It creates private network, PostgreSQL 17 with IAM login and backups/PITR, two non-public buckets, registry, separate web/private-admin workload identities and Identity Platform. The app deployment and public signup/traffic gates default off.
+Verified in isolated staging on 24 December 2026; no production cutover. Use a new dedicated project for each environment, with billing/account ownership verified and an explicitly approved region-specific cost estimate. This root requires project, environment, billable-resources approval, tier, availability and frontend origin. It creates private network, PostgreSQL 17 with IAM login and backups/PITR, two non-public buckets, registry, separate web/private-admin workload identities and Identity Platform. The app deployment and public signup/traffic gates default off.
 
 Before plan: authenticate securely on the owner's authorized device. Set a remote encrypted/versioned Terraform state backend with restricted IAM in an approved project; do not commit local/remote-state credentials or .tfvars. Initialize and check pinned provider lockfile on a supported platform. Review full plan and cost estimate; no auto-apply. Budget notifications must be configured from the real billing account/currency before apply. Identity Platform state may need explicit import if already initialized; never attempt to overwrite a shared or existing project configuration.
 
@@ -10,7 +10,7 @@ OAuth redirects on mobile require same-origin Firebase /__/auth/ helpers (offici
 
 Don't use this candidate to provision real resources before the full native app passes tests and the owner approves. Avoid using terraform destroy against a live environment.
 
-Local validation: Terraform 1.12.2 checksum verified, fmt succeeded, pinned google v7.32.0 provider downloaded and lockfile generated. Provider schema validation could not run because its executable failed to negotiate the sandboxed plugin handshake. No plan, remote state or resource apply performed. Repeat validate on an authorized GCP workstation before planning.
+Validation: Terraform 1.12.2 and pinned google/google-beta v7.32.0 providers verified. Isolated staging infrastructure was applied from reviewed plans and hosted QA is underway. Continue using remote state and explicit unchanged environment flags for subsequent plans.
 
 ### Native Firebase and controlled staging validation
 
@@ -47,3 +47,30 @@ is needed. Perform ordinary CLI invocation tests before enabling IAP; it uses a
 different identity audience. Verify Google IAP grants only approved identities and
 anonymous access redirects to IAP rather than reaching the container. Continue to
 require the app's separate Firebase session for private garage data.
+
+### Native maintenance job
+
+The private Cloud Run Job uses its own IAM database principal and private-manual
+bucket reader. Its default command is read-only `verify`, with no LLM
+credentials or automated schedule. It cannot be invoked through CrankDoc's web
+or admin routes. Review and apply the target-only
+`scripts/cloud-migration/sql/03-native-maintenance.sql` as a migration operator
+after provisioning the new IAM database user; grant `crankdoc_maintenance`
+only to that exact principal WITH INHERIT FALSE, SET TRUE. Never replay any of
+these SQL migrations against the old provider. The maintenance role has
+reference read, document source/chunk/extraction insert, and restricted status
+updates; no catalogue writes, raw private workspace access, or deletes.
+
+Build the operator image with `cloudbuild.maintenance.yaml` and pin its digest.
+The default job invocation verifies actual vectors, self-similarity search,
+row counts and private storage counts without publishing or logging content.
+Use `catalogue-plan` to identify derived source coverage; select an exact item
+via `embed --key …`. The `ingest` command requires an exact private Storage
+object generation, source metadata and an explicit byte cap. `extract` requires
+an exact completed source ID and extraction type, and stores structured
+results for human review only. All write operations require `--apply yes`,
+`--allow-external-processing yes`, explicit input byte limits, and externally
+approved model processing rights and credentials. Configure any provider API
+secret separately in Secret Manager, never in the app, source or plan logs.
+Dry runs don't call model APIs. Do not overwrite or delete prior sources;
+existing hash/source-key matches stop duplicate ingestion.

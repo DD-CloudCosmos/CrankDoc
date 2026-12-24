@@ -51,6 +51,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test scripts/cloud-migration/*.test.mjs
+      - run: node scripts/cloud-migration/test-native-access.mjs
+      - run: npx tsc --noEmit -p tsconfig.maintenance.json
       - run: npm run build
         env:
           CRANKDOC_STANDALONE: 'true'

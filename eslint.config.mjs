@@ -13,7 +13,9 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Utility scripts (CommonJS, not app code)
-    "scripts/**",
+    "scripts/*",
+    "!scripts/native-maintenance/",
+    "!scripts/native-maintenance/**",
     // Generated files
     "coverage/**",
   ]),
