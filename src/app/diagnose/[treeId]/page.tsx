@@ -109,16 +109,17 @@ export default async function DiagnoseTreePage({ params, searchParams }: PagePro
   const backHref = bikeId ? `/diagnose?bike=${encodeURIComponent(bikeId)}` : '/diagnose?bike=general'
 
   return (
-    <PageContainer narrow>
+    <PageContainer narrow className="py-3 md:py-6">
       <DiagnoseStepIndicator currentStep={3} bikeId={bikeId ?? 'general'} />
       <BackButton href={backHref} label="Symptoms" ariaLabel="Back to symptoms" />
       <PageHeader
         eyebrow={tree.motorcycle_id ? motorcycleName ?? 'Model-specific guide' : motorcycleName ? `${motorcycleName} · General guide` : 'General guide'}
         title={tree.title}
-        subtitle={tree.description ?? undefined}
-        className="mb-4 md:mb-5"
+        className="mb-2 [&_h1]:text-[25px] md:[&_h1]:text-[32px]"
       />
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      {!tree.motorcycle_id && <p className="mb-3 rounded-[12px] bg-caution-background px-3 py-2 text-[14px] text-caution-foreground">This is general troubleshooting, not an exact-model procedure. Confirm the components and manufacturer specifications before work.</p>}
+      <TreeWalker key={`${tree.id}:${bikeId ?? 'general'}`} treeData={treeData} treeTitle={tree.title} guideId={tree.id} guideScope={tree.motorcycle_id ? 'model-specific' : 'general'} bikeId={bikeId ?? undefined} bikeName={motorcycleName ?? undefined} showTitle={false} />
+      <details className="mt-3 text-[13px] text-muted-foreground"><summary className="min-h-11 cursor-pointer py-3 text-link">About this guide</summary>{tree.description && <p className="mb-2">{tree.description}</p>}<div className="flex flex-wrap items-center gap-2">
         {tree.difficulty && (
           <Badge variant="outline" className={DIFFICULTY_STYLES[tree.difficulty]?.badgeClass}>
             {DIFFICULTY_STYLES[tree.difficulty]?.label ?? tree.difficulty}
@@ -127,10 +128,7 @@ export default async function DiagnoseTreePage({ params, searchParams }: PagePro
         {tree.category && (
           <Badge variant="secondary" className="capitalize">{tree.category}</Badge>
         )}
-      </div>
-
-      {!tree.motorcycle_id && <p className="mb-4 rounded-[14px] bg-caution-background p-3 text-[15px] text-caution-foreground">This is general troubleshooting, not an exact-model procedure. Confirm the components and manufacturer specifications before work.</p>}
-      <TreeWalker key={`${tree.id}:${bikeId ?? 'general'}`} treeData={treeData} treeTitle={tree.title} guideId={tree.id} guideScope={tree.motorcycle_id ? 'model-specific' : 'general'} bikeId={bikeId ?? undefined} bikeName={motorcycleName ?? undefined} showTitle={false} />
+      </div></details>
     </PageContainer>
   )
 }

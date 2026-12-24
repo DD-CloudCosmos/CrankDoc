@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InstallPrompt } from './InstallPrompt'
+const { pathname } = vi.hoisted(() => ({ pathname: vi.fn(() => '/') }))
+vi.mock('next/navigation', () => ({ usePathname: pathname }))
+beforeEach(() => pathname.mockReturnValue('/'))
 
 describe('InstallPrompt', () => {
   it('renders nothing when no beforeinstallprompt event has fired', () => {
@@ -63,4 +66,11 @@ describe('InstallPrompt', () => {
 
     expect(promptFn).toHaveBeenCalled()
   })
+})
+
+it('does not cover the diagnostic flow with an install banner', () => {
+  pathname.mockReturnValue('/diagnose/fictional-guide')
+  render(<InstallPrompt />)
+  act(() => window.dispatchEvent(new Event('beforeinstallprompt')))
+  expect(screen.queryByText('Install CrankDoc')).not.toBeInTheDocument()
 })

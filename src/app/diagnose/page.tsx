@@ -1,10 +1,9 @@
-import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
 import { DiagnoseStepIndicator } from '@/components/DiagnoseStepIndicator'
 import { DiagnoseBikeSelector } from '@/components/DiagnoseBikeSelector'
 import { DiagnoseSymptomList } from '@/components/DiagnoseSymptomList'
 import { generalGuidesForBike } from '@/lib/diagnosticScope'
-import { PageContainer, PageHeader } from '@/components/PageHeader'
+import { PageContainer } from '@/components/PageHeader'
 import type { Motorcycle, DiagnosticTree } from '@/types/database.types'
 
 interface PageProps {
@@ -111,9 +110,8 @@ export default async function DiagnosePage({ searchParams }: PageProps) {
     const fallback = motorcycle ? generalGuidesForBike(generalTrees, motorcycle.category) : []
 
     return (
-      <PageContainer narrow>
+      <PageContainer narrow className="py-3 md:py-6">
         <DiagnoseStepIndicator currentStep={2} bikeId={bikeId} />
-        <PageHeader title="Diagnose" className="mb-5" />
         <DiagnoseSymptomList motorcycle={motorcycle} trees={trees} generalTrees={fallback} bikeId={bikeId} initialSymptom={symptom} />
       </PageContainer>
     )
@@ -126,10 +124,8 @@ export default async function DiagnosePage({ searchParams }: PageProps) {
   ])
 
   return (
-    <PageContainer narrow>
+    <PageContainer narrow className="py-3 md:py-6">
       <DiagnoseStepIndicator currentStep={1} />
-      <PageHeader title="Diagnose" subtitle="Pick a bike, choose the symptom, and follow the steps." className="mb-5" />
-      <p className="mb-4 text-sm text-muted-foreground">Stranded or concerned about safety? <Link href="/roadside" className="font-medium text-link underline">Roadside check</Link>.</p>
       <DiagnoseBikeSelector motorcycles={motorcycles} treeCounts={treeCounts} initialSymptom={symptom} />
     </PageContainer>
   )
