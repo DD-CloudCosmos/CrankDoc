@@ -125,6 +125,7 @@ export default async function Home() {
 
       <div className="bg-background px-[22px] py-8">
         <div className="mx-auto max-w-[1024px]">
+          <p className="mb-3 text-sm text-muted-foreground"><Link href="/guest-transfer" className="font-medium text-link">Back up browser-local guest records</Link>.</p>
           <SafeDisclaimer />
         </div>
       </div>

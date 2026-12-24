@@ -34,7 +34,7 @@ export function RecentDiagnosticJobs() {
   if (!jobs.length) return null
   return <section aria-label="Recent diagnostic jobs" className="space-y-2 rounded-[20px] bg-card p-4 shadow-card">
     <h2 className="text-[22px] font-semibold">Recent diagnostic jobs</h2>
-    <p className="text-[13px] text-muted-foreground">Saved on this device. Continue or export a previous job.</p>
+    <p className="text-[13px] text-muted-foreground">Saved on this device. Continue or export a previous job. <Link className="font-medium text-link" href="/guest-transfer">Back up guest records</Link>.</p>
     <ul className="divide-y divide-separator">{jobs.map(job=><li key={`${job.treeId}:${job.bikeId}`} className="py-3"><Link className="block text-link" href={`/diagnose/${encodeURIComponent(job.treeId)}${job.bikeId==='general'?'':`?bike=${encodeURIComponent(job.bikeId)}`}`}>{job.title}<span className="block text-[13px] text-muted-foreground">{job.bikeName ?? 'General guide'} · {job.steps} steps · {job.outcome==='resolved'?'Rider reported resolved':job.outcome==='needs-mechanic'?'Professional assessment requested':'Unconfirmed'}</span></Link></li>)}</ul>
   </section>
 }
