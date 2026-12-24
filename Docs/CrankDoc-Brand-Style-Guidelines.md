@@ -73,3 +73,24 @@ Always pair a safety colour with its text label (`SafetyBadge`).
 - Text contrast 4.5:1 minimum in both themes (tokens are chosen for this).
 - 44×44px minimum touch targets.
 - Status never by colour alone: safety and severity always carry a text label.
+
+## 7. App-first hierarchy (mobile review, December 2026)
+
+- Home is the working entry point, not a feature tour. One primary action starts
+  a diagnosis. Show a direct resume action when a real unfinished local job
+  exists, then compact garage shortcuts and secondary tools. Do not duplicate
+  calls to action or make the user scroll through promotional mockups.
+- Garage setup and install prompts must not interrupt a new diagnosis. Setup
+  should be a deliberate choice from Home, without an account requirement.
+- Diagnose is a sequence of three tasks: choose bike, choose symptom, answer
+  the current question. Secondary guide details, history and job tools remain
+  accessible through clear disclosures; current safety warnings, exact/general
+  guide scope and the result's uncertainty must always remain visible.
+- Prefer the existing semantic tokens, restrained surface treatments and
+  consistent spacing. Keep touch targets at least 44 px. Avoid making a
+  mobile layout by simply stacking desktop marketing panels.
+- Before a visual release, inspect the actual journey at narrow phone sizes
+  (360, 390 and 430 CSS px), in both themes and desktop, including the empty
+  garage, saved job, long variant name, keyboard, navigation/back, warning
+  and result states. Confirm the customer-facing preview on a real phone;
+  a passing unit suite is necessary but does not establish visual usability.

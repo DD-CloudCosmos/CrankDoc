@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import Home from './page'
 import { getGarageBikeData } from '@/lib/garageBikes.server'
 import { GARAGE_STORAGE_KEY } from '@/lib/garage'
@@ -30,50 +31,38 @@ describe('Home page', () => {
     vi.mocked(getGarageBikeData).mockResolvedValue({ bikes, universalTreeCount: 18 })
   })
 
-  it('renders the hero headline and CTAs', async () => {
-    window.localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify({ bikeIds: [], skill: null, onboarded: true }))
+  it('offers one primary diagnosis entry, plus secondary tools', async () => {
     await renderHome()
-    expect(screen.getByRole('heading', { level: 1, name: /every fault has a reason/i })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /start diagnosing/i })[0]).toHaveAttribute('href', '/diagnose')
-    expect(screen.getByRole('link', { name: /look up a code/i })).toHaveAttribute('href', '/dtc')
+    expect(screen.getByRole('heading', { level: 1, name: 'Find the fault.' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /start diagnosing/i })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: /start diagnosing/i })).toHaveAttribute('href', '/diagnose')
+    expect(screen.getByRole('link', { name: /look up a fault code/i })).toHaveAttribute('href', '/dtc')
+    expect(screen.getByRole('link', { name: 'Roadside check' })).toHaveAttribute('href', '/roadside')
+    expect(screen.getByRole('link', { name: 'Electrical Fault Lab' })).toHaveAttribute('href', '/bikes/honda-cb1000r-sc60/brake-light?mode=explore')
+    expect(screen.queryByRole('figure')).not.toBeInTheDocument()
   })
 
-  it('shows a real step from the showcase guide in the product window', async () => {
-    window.localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify({ bikes: [], onboarded: true }))
+  it('does not open onboarding or block diagnosis on a first visit', async () => {
     await renderHome()
-    const figure = screen.getByRole('figure')
-    expect(within(figure).getByRole('heading', { name: 'Measure battery voltage' })).toBeInTheDocument()
-    expect(within(figure).getByText('Care required')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start diagnosing' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a bike' })).toBeInTheDocument()
   })
 
-  it('renders the highlight tiles with catalogue numbers', async () => {
-    window.localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify({ onboarded: true }))
+  it('starts optional garage setup at the bike picker; closing returns to Home', async () => {
+    const user = userEvent.setup()
     await renderHome()
-    expect(screen.getByRole('heading', { name: /get the highlights/i })).toBeInTheDocument()
-    expect(screen.getByText(/119 guides narrow it down/i)).toBeInTheDocument()
-    expect(screen.getByText(/664 fault-code entries/i)).toBeInTheDocument()
-    expect(screen.getByText('43 Nm')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add a bike' }))
+    expect(screen.getByRole('dialog', { name: 'Your Garage' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start diagnosing' })).toBeInTheDocument()
   })
 
-  it('features only bikes that have a photo', async () => {
-    window.localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify({ onboarded: true }))
-    await renderHome()
-    const section = screen.getByRole('heading', { name: /find your ride/i }).closest('section')!
-    expect(within(section).getByRole('link', { name: /yamaha mt-07/i })).toHaveAttribute('href', '/bikes/mt07-id')
-    expect(within(section).queryByText('Like 125i')).not.toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: /see all 3 models/i })).toHaveAttribute('href', '/bikes')
-  })
-
-  it('hides the bikes section when no bikes could be loaded', async () => {
+  it('retains the primary action even when bike data is unavailable', async () => {
     vi.mocked(getGarageBikeData).mockResolvedValue({ bikes: [], universalTreeCount: 0 })
-    window.localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify({ onboarded: true }))
     await renderHome()
-    expect(screen.queryByRole('heading', { name: /find your ride/i })).not.toBeInTheDocument()
-  })
-
-  it('opens onboarding on a first visit', async () => {
-    await renderHome()
-    expect(screen.getByRole('dialog', { name: /welcome to crankdoc/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start diagnosing' })).toHaveAttribute('href', '/diagnose')
   })
 
   it("shows the user's garage once onboarded", async () => {
@@ -92,4 +81,13 @@ describe('Home page', () => {
     await renderHome()
     expect(screen.getByText(/diagnostic guidance for educational reference only/i)).toBeInTheDocument()
   })
+})
+
+it('shows saved diagnostic cases without forcing the user into a prior session', async () => {
+  window.localStorage.clear()
+  vi.mocked(getGarageBikeData).mockResolvedValue({ bikes, universalTreeCount: 18 })
+  window.localStorage.setItem('crankdoc:job:v1:test-tree:general',JSON.stringify({title:'No start',history:['start','step2'],updatedAt:'2026-12-24T00:00:00Z'}))
+  await renderHome()
+  expect(screen.getByRole('link', { name: /continue diagnosis: no start/i })).toHaveAttribute('href', '/diagnose/test-tree')
+  expect(screen.getByRole('link', { name: 'Start diagnosing' })).toBeInTheDocument()
 })

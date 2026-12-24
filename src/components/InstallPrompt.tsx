@@ -24,7 +24,7 @@ export function InstallPrompt() {
     return () => window.removeEventListener('beforeinstallprompt', handler)
   }, [])
 
-  if (!deferredPrompt || dismissed || pathname?.startsWith('/diagnose')) return null
+  if (!deferredPrompt || dismissed || pathname === '/' || pathname?.startsWith('/diagnose')) return null
 
   const handleInstall = async () => {
     await deferredPrompt.prompt()

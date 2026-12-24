@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InstallPrompt } from './InstallPrompt'
-const { pathname } = vi.hoisted(() => ({ pathname: vi.fn(() => '/') }))
+const { pathname } = vi.hoisted(() => ({ pathname: vi.fn(() => '/bikes') }))
 vi.mock('next/navigation', () => ({ usePathname: pathname }))
-beforeEach(() => pathname.mockReturnValue('/'))
+beforeEach(() => pathname.mockReturnValue('/bikes'))
 
 describe('InstallPrompt', () => {
   it('renders nothing when no beforeinstallprompt event has fired', () => {
@@ -70,6 +70,13 @@ describe('InstallPrompt', () => {
 
 it('does not cover the diagnostic flow with an install banner', () => {
   pathname.mockReturnValue('/diagnose/fictional-guide')
+  render(<InstallPrompt />)
+  act(() => window.dispatchEvent(new Event('beforeinstallprompt')))
+  expect(screen.queryByText('Install CrankDoc')).not.toBeInTheDocument()
+})
+
+it('does not interrupt the home workspace with an install banner', () => {
+  pathname.mockReturnValue('/')
   render(<InstallPrompt />)
   act(() => window.dispatchEvent(new Event('beforeinstallprompt')))
   expect(screen.queryByText('Install CrankDoc')).not.toBeInTheDocument()

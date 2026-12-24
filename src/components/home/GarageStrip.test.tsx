@@ -38,7 +38,7 @@ describe('GarageStrip', () => {
   it('ignores saved ids that are no longer in the catalogue', () => {
     store({ bikeIds: ['gone'], skill: null, onboarded: true })
     render(<GarageStrip bikes={bikes} />)
-    expect(screen.getByText(/add your bikes/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a bike' })).toBeInTheDocument()
   })
 
   it('Edit and Add a bike reopen onboarding', async () => {
