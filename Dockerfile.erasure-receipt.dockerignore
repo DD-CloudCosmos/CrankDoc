@@ -1,0 +1,14 @@
+**
+!Dockerfile.erasure-receipt
+!scripts/native-erasure/receipt-runtime/package.json
+!scripts/native-erasure/receipt-runtime/package-lock.json
+!scripts/native-erasure/config.ts
+!scripts/native-erasure/database.ts
+!scripts/native-erasure/ledger.ts
+!scripts/native-erasure/workflow.ts
+!scripts/native-erasure/image-smoke.mjs
+!scripts/native-erasure/receipt-config.ts
+!scripts/native-erasure/receipt-caller.ts
+!scripts/native-erasure/receipt-intake.ts
+!scripts/native-erasure/receipt-service-cli.ts
+!src/lib/gcp/request-body.ts

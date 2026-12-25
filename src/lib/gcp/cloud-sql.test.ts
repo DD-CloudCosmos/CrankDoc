@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest'
-import { withWorkspace,withNativeSessionAdmission,withNativeErasureRequest,withNativeErasureStatus } from './cloud-sql'
-const {getNativeIdentity,inNativeTransaction,query}=vi.hoisted(()=>({getNativeIdentity:vi.fn(),inNativeTransaction:vi.fn(),query:vi.fn()}))
-vi.mock('./firebase-admin',()=>({getNativeIdentity}))
+import { withWorkspace,withNativeSessionAdmission,withNativeErasureRequest,withNativeErasureStatus,withNativeErasureStatusByIdToken } from './cloud-sql'
+const {getNativeIdentity,getFreshNativeTokenIdentity,getErasureRecoveryConfig,inNativeTransaction,query}=vi.hoisted(()=>({getNativeIdentity:vi.fn(),getFreshNativeTokenIdentity:vi.fn(),getErasureRecoveryConfig:vi.fn(),inNativeTransaction:vi.fn(),query:vi.fn()}))
+vi.mock('./firebase-admin',()=>({getNativeIdentity,getFreshNativeTokenIdentity}))
+vi.mock('./erasure-intake-config',()=>({getErasureRecoveryConfig}))
 vi.mock('./sql-transaction',()=>({inNativeTransaction}))
 vi.mock('@google-cloud/cloud-sql-connector',()=>({Connector:class{getOptions(){return {}} close(){}},IpAddressTypes:{PRIVATE:'PRIVATE'},AuthTypes:{IAM:'IAM'}}))
 vi.mock('pg',()=>({Pool:class{on(){}}}))
@@ -64,4 +65,9 @@ describe('native account suppression boundary',()=>{
     expect(inNativeTransaction.mock.calls[0].slice(1,3)).toEqual(['erasureRequest',owner.uid])
     expect(work).toHaveBeenCalledWith({query},owner.uid);expect(query).not.toHaveBeenCalled()
   })
+})
+
+describe('lost-cookie receipt recovery database scope',()=>{
+ it('fails closed until separately gated',async()=>{getErasureRecoveryConfig.mockReturnValue(null);await expect(withNativeErasureStatusByIdToken('synthetic-token',vi.fn())).rejects.toThrow();expect(getFreshNativeTokenIdentity).not.toHaveBeenCalled();expect(inNativeTransaction).not.toHaveBeenCalled()});
+ it('uses only status role and verified token UID, never cookie identity or writes',async()=>{getErasureRecoveryConfig.mockReturnValue({});getFreshNativeTokenIdentity.mockResolvedValue(owner);const work=vi.fn().mockResolvedValue('receipt');expect(await withNativeErasureStatusByIdToken('synthetic-token',work)).toBe('receipt');expect(getFreshNativeTokenIdentity).toHaveBeenCalledWith('synthetic-token');expect(getNativeIdentity).not.toHaveBeenCalled();expect(inNativeTransaction.mock.calls[0].slice(1,3)).toEqual(['erasureStatus',owner.uid]);expect(query).not.toHaveBeenCalled();getFreshNativeTokenIdentity.mockResolvedValueOnce(null);expect(await withNativeErasureStatusByIdToken('invalid',work)).toBeNull();expect(inNativeTransaction).toHaveBeenCalledOnce()});
 })

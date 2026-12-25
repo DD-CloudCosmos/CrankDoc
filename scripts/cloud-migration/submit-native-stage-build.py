@@ -15,6 +15,12 @@ PATHS = {
     "maintenance": ["Dockerfile.maintenance", "Dockerfile.maintenance.dockerignore", "tsconfig.json", "tsconfig.maintenance.json",
                     "scripts/native-maintenance", "scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql", "src/lib/rag"],
     "reference": ["Dockerfile.reference", "Dockerfile.reference.dockerignore", "tsconfig.json", "tsconfig.reference.json", "scripts/native-reference"],
+    "erasure-receipt": ["Dockerfile.erasure-receipt", "Dockerfile.erasure-receipt.dockerignore",
+        "scripts/native-erasure/receipt-runtime/package.json", "scripts/native-erasure/receipt-runtime/package-lock.json",
+        "scripts/native-erasure/config.ts", "scripts/native-erasure/database.ts", "scripts/native-erasure/ledger.ts",
+        "scripts/native-erasure/workflow.ts", "scripts/native-erasure/image-smoke.mjs", "scripts/native-erasure/receipt-config.ts",
+        "scripts/native-erasure/receipt-caller.ts", "scripts/native-erasure/receipt-intake.ts", "scripts/native-erasure/receipt-service-cli.ts",
+        "src/lib/gcp/request-body.ts"],
 }
 public_keys = ("SITE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_APP_ID")
 parser = argparse.ArgumentParser(description=__doc__)
@@ -24,12 +30,17 @@ parser.add_argument("--tree", required=True, help="exact reviewed 40-character G
 parser.add_argument("--kind", choices=PATHS, required=True)
 parser.add_argument("--public-config", type=Path, help="JSON with only the four public browser settings")
 parser.add_argument("--production-project-approved", help="Exact reviewed production project ID; no deployment permitted")
+parser.add_argument("--approve-receipt-build", choices=["staging-only"], help="Separate owner-approved synthetic-only receipt image build; no deployment")
 parser.add_argument("--approved-production-origin", help="Exact separately reviewed HTTPS production site origin")
 args = parser.parse_args()
 stage = bool(re.fullmatch(r"crankdoc-staging-[a-z0-9-]{1,14}", args.project))
 production = bool(re.fullmatch(r"crankdoc-production-[a-z0-9-]{1,9}", args.project)) and args.production_project_approved == args.project
 if not (stage or production) or not re.fullmatch(r"[a-f0-9]{40}", args.tree):
     parser.error("Exact isolated project and reviewed Git object required; production needs explicit project approval")
+if args.kind == "erasure-receipt" and (not stage or args.project != "crankdoc-staging-20261224" or args.approve_receipt_build != "staging-only"):
+    parser.error("Receipt image is restricted to separately approved exact synthetic staging build")
+if args.kind != "erasure-receipt" and args.approve_receipt_build:
+    parser.error("Receipt build approval cannot be reused for another workload")
 if stage and (args.production_project_approved or args.approved_production_origin):
     parser.error("Production approvals cannot be applied to staging")
 if production and args.kind == "crankdoc" and (not args.approved_production_origin or not re.fullmatch(r"https://(?:[a-z0-9-]+\.)?crankdoc\.(?:com|app)", args.approved_production_origin)):
@@ -47,10 +58,14 @@ if not re.fullmatch(r"[a-f0-9]{40}", tree):
 source = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", tree, "--", *PATHS[kind]], text=True).splitlines()
 if not source or any(re.search(r"(^|/)(\.env[^/]*|[^/]*\.pem|[^/]*\.key|[^/]*\.tfstate[^/]*|[^/]*credentials[^/]*\.json|[^/]*service-account[^/]*\.json)$", x, re.I) for x in source):
     parser.error("Unexpected private or credential-like file in build scope")
+if kind == "erasure-receipt" and set(source) != set(PATHS[kind]):
+    parser.error("Receipt context must contain exactly the allowlisted files")
 suffix = "stage" if stage else "prod"
 tag = f"europe-west1-docker.pkg.dev/{project}/crankdoc/{kind}:{tree[:12]}-{suffix}"
 dockerfile = "Dockerfile.gcp" if kind == "crankdoc" else f"Dockerfile.{kind}"
 docker_args = ["build", "-f", dockerfile, "-t", tag]
+if kind == "erasure-receipt":
+    docker_args += ["--platform", "linux/amd64"]
 if kind == "crankdoc":
     if args.public_config is None:
         parser.error("Web builds require an explicit public browser-config JSON")
@@ -82,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="crankdoc-native-build-") as tmp:
     if not generation.isdigit():
         parser.error("Cannot pin the source generation")
     body = {"source":{"storageSource":{"bucket":project+"-build-input","object":object_name,"generation":generation}},
-            "steps":[{"name":"gcr.io/cloud-builders/docker","args":docker_args}], "images":[tag],
+            "steps":[{"name":"gcr.io/cloud-builders/docker","args":docker_args, **({"env":["DOCKER_BUILDKIT=1"]} if kind == "erasure-receipt" else {})}], "images":[tag],
             "serviceAccount":f"projects/{project}/serviceAccounts/crankdoc-build@{project}.iam.gserviceaccount.com",
             "options":{"logging":"CLOUD_LOGGING_ONLY"},"timeout":"1200s"}
     token = subprocess.check_output([*gcloud, "auth", "print-access-token"], text=True).strip()

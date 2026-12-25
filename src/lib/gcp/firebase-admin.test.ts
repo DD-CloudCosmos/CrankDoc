@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { beforeEach,describe,expect,it,vi } from 'vitest'
-import { getNativeIdentity } from './firebase-admin'
-const {verifySessionCookie}=vi.hoisted(()=>({verifySessionCookie:vi.fn()}))
+import { getNativeIdentity,getFreshNativeTokenIdentity } from './firebase-admin'
+const {verifySessionCookie,verifyIdToken}=vi.hoisted(()=>({verifySessionCookie:vi.fn(),verifyIdToken:vi.fn()}))
 vi.mock('firebase-admin/app',()=>({applicationDefault:()=>({}),getApps:()=>[],initializeApp:()=>({options:{projectId:'crankdoc-staging'}})}))
-vi.mock('firebase-admin/auth',()=>({getAuth:()=>({verifySessionCookie})}))
+vi.mock('firebase-admin/auth',()=>({getAuth:()=>({verifySessionCookie,verifyIdToken})}))
 vi.mock('./identity-config',()=>({getNativeIdentityConfig:()=>({projectId:'crankdoc-staging',origin:'https://staging.example.test'})}))
 vi.mock('next/headers',()=>({cookies:async()=>({get:()=>({value:'synthetic-cookie'})})}))
 const claims=()=>({uid:'synthetic-A',email:'rider@example.test',email_verified:true,auth_time:Math.floor(Date.now()/1000),firebase:{sign_in_provider:'password'}})
@@ -24,4 +24,9 @@ describe('recent native cookie verification',()=>{
   verifySessionCookie.mockRejectedValue(Error('synthetic revoked'))
   expect(await getNativeIdentity(true)).toBeNull()
  })
+})
+
+describe('receipt-only fresh provider proof',()=>{
+ it('requires fresh verified ID token and revocation check without minting session',async()=>{verifyIdToken.mockResolvedValue(claims());expect((await getFreshNativeTokenIdentity('synthetic-token'))?.uid).toBe('synthetic-A');expect(verifyIdToken).toHaveBeenCalledWith('synthetic-token',true);expect(verifySessionCookie).not.toHaveBeenCalled()});
+ it('rejects stale, revoked, unverified and oversized tokens',async()=>{for(const claim of [{...claims(),auth_time:Math.floor(Date.now()/1000)-301},{...claims(),email_verified:false}]){verifyIdToken.mockResolvedValueOnce(claim);expect(await getFreshNativeTokenIdentity('synthetic-token')).toBeNull()}verifyIdToken.mockRejectedValueOnce(Error('revoked'));expect(await getFreshNativeTokenIdentity('synthetic-token')).toBeNull();verifyIdToken.mockClear();expect(await getFreshNativeTokenIdentity('x'.repeat(16001))).toBeNull();expect(verifyIdToken).not.toHaveBeenCalled()});
 })

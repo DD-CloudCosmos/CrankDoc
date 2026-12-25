@@ -10,3 +10,8 @@ export function getErasureIntakeConfig(env:Record<string,string|undefined>=proce
  if(env.CRANKDOC_ERASURE_RECEIPT_SERVICE_URL!==receiptOrigin)return null
  return {...identity,receiptOrigin,supportEmail}
 }
+
+/** Separate staging-only gate for the fresh-token receipt recovery path. */
+export function getErasureRecoveryConfig(env:Record<string,string|undefined>=process.env):ErasureIntakeConfig|null{
+ return env.CRANKDOC_ERASURE_RECOVERY_ENABLED==='true'?getErasureIntakeConfig(env):null
+}

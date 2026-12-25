@@ -24,3 +24,10 @@ export async function getNativeIdentity(recent=false):Promise<VerifiedIdentity|n
     return verifiedIdentity(claims,recent)
   } catch {return null}
 }
+
+/** Verify a fresh provider ID token only for the receipt recovery operation.
+ * This does not issue a normal workspace session or accept a caller's UID. */
+export async function getFreshNativeTokenIdentity(token:unknown):Promise<VerifiedIdentity|null>{
+ if(!getNativeIdentityConfig()||typeof token!=='string'||!token||token.length>16000)return null
+ try{return verifiedIdentity(await nativeAdminAuth().verifyIdToken(token,true),true)}catch{return null}
+}

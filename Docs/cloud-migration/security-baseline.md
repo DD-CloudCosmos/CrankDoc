@@ -26,7 +26,7 @@ Native production's configured HTTPS hostname gets a one-day initial HSTS
 policy; no subdomain or preload commitment. Browsers apply it only over HTTPS.
 After HTTPS cutover and recovery testing, review extending the max-age.
 
-The enforced CSP here addresses framing. This is intentionally **not** a full
+The main application document CSP also restricts base URLs, object/embed content and form submissions to the same origin; the reserved vendor auth helper paths keep their separately tested framing-only policy. JSON-LD script data escapes markup before rendering, protecting against future unsafe catalogue metadata. This is intentionally **not** a full
 script, style or connection policy and should not be described as general XSS
 protection. Next hydration and Firebase's own helper/identity scripts require
 browser-based compatibility checks. Avoid imposing COOP/COEP on the redirect

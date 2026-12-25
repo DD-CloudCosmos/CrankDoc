@@ -2,7 +2,7 @@ type Header = { key: string; value: string }
 type HeaderRule = { source: string; headers: Header[]; has?: { type: 'host'; value: string }[] }
 export const MEDIA_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'"
 
-/** A narrow, enforced framing policy, not a complete script CSP. Keep OAuth
+/** A narrow, enforced framing/object/form policy, not a complete script CSP. Keep OAuth
  * and Next hydration compatible; tightening scripts needs browser-level tests.
  * Order matters: Next's later matching header rule replaces the earlier key. */
 export function getSecurityHeaderRules(env: Record<string, string | undefined> = process.env): HeaderRule[] {
@@ -10,7 +10,7 @@ export function getSecurityHeaderRules(env: Record<string, string | undefined> =
     {
       source: '/:path*', headers: [
         { key: 'X-Frame-Options', value: 'DENY' },
-        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         // Suppress path and query in the browser Referer for app responses.
         { key: 'Referrer-Policy', value: 'strict-origin' },
@@ -18,6 +18,10 @@ export function getSecurityHeaderRules(env: Record<string, string | undefined> =
         { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()' },
       ],
     },
+    // Preserve the reserved provider redirect/helper documents; the exact
+    // iframe exception below remains same-origin only.
+    { source: '/__/auth/:path*', headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
+    { source: '/api/gcp/auth-helper/:path*', headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
     {
       source: '/__/auth/iframe', headers: [
         { key: 'X-Frame-Options', value: 'SAMEORIGIN' },

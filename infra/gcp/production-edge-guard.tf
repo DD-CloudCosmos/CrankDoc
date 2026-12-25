@@ -48,7 +48,7 @@ resource "google_compute_security_policy" "production" {
     action   = "throttle"
     match {
       expr {
-        expression = "request.path.startsWith('/api/gcp/session') || request.path.startsWith('/__/auth/') || (request.path == '/account' && request.method == 'POST')"
+        expression = "request.path.startsWith('/api/gcp/session') || request.path.startsWith('/api/gcp/erasure') || request.path.startsWith('/__/auth/') || (request.path == '/account' && request.method == 'POST')"
       }
     }
     rate_limit_options {

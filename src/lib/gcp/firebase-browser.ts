@@ -78,3 +78,30 @@ export async function nativeLogout() {
   if(!response.ok)throw new Error('Could not sign out. Retry.')
   await signOut(browserAuth())
 }
+
+export type RecoveryResult={status:'durable'|'pending';requestId:string}|{status:'not-requested'}
+async function recoverReceiptUser(user:User):Promise<RecoveryResult>{
+ if(!user.emailVerified)throw Error('Secure verification unavailable')
+ const idToken=await user.getIdToken(true),nonce=await csrf()
+ const response=await fetch('/api/gcp/erasure/recovery',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken,csrf:nonce})})
+ const data=await response.json() as {ok?:unknown;status?:unknown;requestId?:unknown;code?:unknown}
+ const id=typeof data.requestId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(data.requestId)?data.requestId:null
+ if(response.status===202&&data.ok===true&&data.status==='durably-received'&&id)return {status:'durable',requestId:id}
+ if(response.status===503&&data.ok===false&&data.status==='pending-durable-confirmation'&&id)return {status:'pending',requestId:id}
+ if(response.status===404&&data.code==='not-requested')return {status:'not-requested'}
+ throw Error('Receipt verification unavailable')
+}
+/** Only the receipt-specific endpoint gets this fresh ID token. No normal
+ * session exchange; browser auth remains memory-only and is cleared. */
+export async function recoverErasureWithEmail(email:string,password:string){
+ const auth=await authForLogin()
+ try{const {user}=await signInWithEmailAndPassword(auth,email,password);return await recoverReceiptUser(user)}finally{await signOut(auth)}
+}
+let receiptRedirectCompletion:Promise<RecoveryResult|null>|undefined
+export function finishErasureOAuth():Promise<RecoveryResult|null>{
+ if(!receiptRedirectCompletion)receiptRedirectCompletion=(async()=>{
+  const auth=browserAuth()
+  try{const result=await getRedirectResult(auth);return result?await recoverReceiptUser(result.user):null}finally{await signOut(auth)}
+ })()
+ return receiptRedirectCompletion
+}

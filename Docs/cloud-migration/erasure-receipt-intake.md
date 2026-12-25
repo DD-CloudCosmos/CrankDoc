@@ -157,3 +157,32 @@ under explicit separate approval only. Verify durable marker replay from pre-req
 restore, separately approved restored-owner cascade and provider absence before
 traffic is reopened; restore-only marker replay is not a completed erasure.
 No claim of regulatory compliance or hosted end-to-end verification is made.
+
+## Fresh provider proof for a lost session (separate source-only gate)
+
+The optional `/api/gcp/erasure/recovery` POST and no-cookie recovery screen
+require `CRANKDOC_ERASURE_RECOVERY_ENABLED=true` **in addition** to every
+staging receipt/intake gate. A fresh Firebase ID token, exact Origin, bounded
+JSON and CSRF are verified; token revocation and recent verified identity are
+checked server-side. The token must originate from the same existing provider
+identity; no client-supplied UID, email or request target. SQL uses only the
+separate read-only status role. If no marker exists, nothing is created. If
+a marker exists, the fixed private receipt service can confirm it; 503 preserves
+pending without a false success claim. The browser uses in-memory persistence
+and signs out of Firebase after the proof check. It never calls normal session
+POST or receives a workspace session cookie. The receipt recovery path joins
+the stricter auth rate-limit rule.
+
+This partially addresses lost-cookie recovery only while the original provider
+identity can still be freshly verified. It cannot verify a deleted or disabled
+identity, and neither a request UUID nor a supplied email alone is an identity
+proof. Before any real-account launch, define and test a controller-approved
+verified support process to communicate completion, including what happens if
+a response is interrupted before the user saves their reference and after the
+provider account is deleted. Do not retain or transmit tokens, passwords or
+codes; if minimal prior verified contact information is needed for completion
+notification, document lawful purpose, restricted access, retention, and
+actual workflow before collecting it. The private worker is manual and must
+not be invoked until exact queued receipt and operator approval are verified.
+No actual hosted provider sign-in/recovery, receipt or deletion is asserted
+from these source-only tests. All features remain off.

@@ -1,0 +1,13 @@
+import {render,screen,waitFor} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {beforeEach,describe,expect,it,vi} from 'vitest'
+import {RecoveryForm} from './RecoveryForm'
+const {recoverErasureWithEmail,beginNativeOAuth,finishErasureOAuth}=vi.hoisted(()=>({recoverErasureWithEmail:vi.fn(),beginNativeOAuth:vi.fn(),finishErasureOAuth:vi.fn()}))
+vi.mock('@/lib/gcp/firebase-browser',()=>({recoverErasureWithEmail,beginNativeOAuth,finishErasureOAuth}))
+const id='11111111-1111-4111-8111-111111111111'
+beforeEach(()=>{vi.clearAllMocks();finishErasureOAuth.mockResolvedValue(null);recoverErasureWithEmail.mockResolvedValue({status:'durable',requestId:id})})
+describe('receipt-only recovery UI',()=>{
+ it('explains that it never reopens the workspace and displays the existing verified receipt',async()=>{const u=userEvent.setup();render(<RecoveryForm providers={[]} supportEmail="support@example.test"/>);expect(screen.getByText(/does not reopen your workspace/i)).toBeInTheDocument();await u.type(screen.getByLabelText('Email'),'rider@example.test');await u.type(screen.getByLabelText('Password'),'synthetic-password');await u.click(screen.getByRole('button',{name:'Verify and check receipt'}));await waitFor(()=>expect(screen.getByText(id)).toBeInTheDocument());expect(recoverErasureWithEmail).toHaveBeenCalledWith('rider@example.test','synthetic-password');expect(screen.queryByRole('button',{name:/delete account/i})).not.toBeInTheDocument()});
+ it('shows pending instead of confirmation for a recovered receipt outage',async()=>{finishErasureOAuth.mockResolvedValue({status:'pending',requestId:id});render(<RecoveryForm providers={['google']} supportEmail="support@example.test"/>);await waitFor(()=>expect(screen.getByText(/not yet durably confirmed/i)).toBeInTheDocument());expect(screen.getByText(id)).toBeInTheDocument();expect(screen.getByRole('link',{name:'support@example.test'})).toHaveAttribute('href','mailto:support@example.test')});
+ it('offers the approved provider and stays in the recovery flow',async()=>{const u=userEvent.setup();render(<RecoveryForm providers={['google']} supportEmail="support@example.test"/>);await waitFor(()=>expect(screen.getByRole('button',{name:'Verify with Google'})).toBeEnabled());await u.click(screen.getByRole('button',{name:'Verify with Google'}));expect(beginNativeOAuth).toHaveBeenCalledWith('google')});
+})

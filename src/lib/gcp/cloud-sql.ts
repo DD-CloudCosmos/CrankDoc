@@ -1,6 +1,7 @@
 import { Connector, IpAddressTypes, AuthTypes } from '@google-cloud/cloud-sql-connector'
 import { Pool } from 'pg'
-import { getNativeIdentity } from './firebase-admin'
+import { getNativeIdentity,getFreshNativeTokenIdentity } from './firebase-admin'
+import { getErasureRecoveryConfig } from './erasure-intake-config'
 import type { VerifiedIdentity } from './session-security'
 import { inNativeTransaction } from './sql-transaction'
 
@@ -62,6 +63,15 @@ export async function withNativeErasureStatus<T>(work:(db:Queryable,uid:string)=
   const identity=await getNativeIdentity()
   if(!identity)return null
   return inNativeTransaction(await pool(),'erasureStatus',identity.uid,db=>work(db,identity.uid))
+}
+
+/** Fresh provider proof can recover only its existing receipt without issuing
+ * a session or acquiring the separate marker-insert role. */
+export async function withNativeErasureStatusByIdToken<T>(token:unknown,work:(db:Queryable,uid:string)=>Promise<T>):Promise<T|null>{
+ if(!getErasureRecoveryConfig())throw Error('Erasure recovery unavailable')
+ const identity=await getFreshNativeTokenIdentity(token)
+ if(!identity)return null
+ return inNativeTransaction(await pool(),'erasureStatus',identity.uid,db=>work(db,identity.uid))
 }
 
 export async function withCatalogue<T>(work:(db:Queryable)=>Promise<T>) {
