@@ -51,3 +51,18 @@ the web build exercises the traced native image-optimization module.
   image; retain previous immutable images only for controlled rollback and
   review their own security status. Keep production signup disabled until the
   wider security, account erasure and hosted auth test gates pass.
+
+## Minimal signed runtime
+
+The runtime is now the pinned Google-maintained Distroless CC Debian 13
+nonroot Linux amd64 image. Verify its publisher signature with Cosign
+(identity `keyless@distroless.iam.gserviceaccount.com`, issuer
+`https://accounts.google.com`) before changing its digest. The Node build
+stage remains pinned separately; only its executable and the reviewed app
+dependencies enter the runtime. No shell, Perl, OS package manager, or global
+npm tooling is needed in the serving images. Every final image executes a
+nonroot Node/version/TLS/trust-root and writable-temp check, and rejects
+unexpected shell/package-manager executables. The existing actual Sharp,
+synthetic PDF and reference module checks execute inside the final image.
+Hosted readiness, account flows, private operator checks and fresh image
+scan are still mandatory; do not infer safety from a minimal base alone.

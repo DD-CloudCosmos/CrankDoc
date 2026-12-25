@@ -5,15 +5,11 @@ WORKDIR /app
 COPY scripts/native-maintenance/runtime/package.json scripts/native-maintenance/runtime/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-# Exact Debian base layer shared by the official pinned Node build image.
-# Copy the executable only: npm, npx, Yarn, their global dependencies and
-# Node development headers never enter the final image layers. No floating apt upgrade.
-FROM docker.io/library/debian:trixie-slim@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea AS runtime
-RUN groupadd --gid 1000 node && useradd --uid 1000 --gid node --create-home --shell /usr/sbin/nologin node
+# Google distroless CC, Linux amd64 nonroot manifest, Cosign publisher signature verified.
+# Copy only the pinned Node executable and app dependencies. No shell, Perl,
+# package manager, user-management tools or build layers in the runtime image.
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:c1d567fe26771fdc8e105374fd74518b8c0b0835854e50002155f8bf0c5b3136 AS runtime
 COPY --from=deps /usr/local/bin/node /usr/local/bin/node
-RUN test "$(node --version)" = 'v24.24.0' \
-    && node -e "if (!require('node:tls').rootCertificates.length) process.exit(1)" \
-    && ! command -v npm && ! command -v npx && ! command -v yarn && ! command -v yarnpkg
 WORKDIR /app
 COPY --from=deps /app/package.json /app/package-lock.json ./
 COPY --from=deps /app/node_modules ./node_modules
@@ -21,8 +17,9 @@ COPY tsconfig.json tsconfig.maintenance.json ./
 COPY scripts/native-maintenance ./scripts/native-maintenance
 COPY scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql ./scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql
 COPY src/lib/rag ./src/lib/rag
-ENV NODE_ENV=production
-USER node
-RUN TSX_DISABLE_CACHE=1 node --import tsx scripts/native-maintenance/runtime/smoke.ts
-ENTRYPOINT ["node","--import","tsx","scripts/native-maintenance/cli.ts"]
+ENV NODE_ENV=production TSX_DISABLE_CACHE=1
+USER 65532:65532
+RUN ["/usr/local/bin/node","-e","const fs=require('node:fs'),os=require('node:os');if(process.version!=='v24.24.0'||process.getuid()!==65532||!require('node:tls').rootCertificates.length)process.exit(1);if(['/bin/sh','/usr/bin/perl','/usr/bin/apt-get','/usr/bin/dpkg','/usr/local/bin/npm','/usr/local/bin/npx','/usr/local/bin/yarn'].some(p=>fs.existsSync(p)))process.exit(1);const tmp=fs.mkdtempSync(os.tmpdir()+'/crankdoc-');fs.rmdirSync(tmp)"]
+RUN ["/usr/local/bin/node","--import","tsx","scripts/native-maintenance/runtime/smoke.ts"]
+ENTRYPOINT ["/usr/local/bin/node","--import","tsx","scripts/native-maintenance/cli.ts"]
 CMD ["verify"]
