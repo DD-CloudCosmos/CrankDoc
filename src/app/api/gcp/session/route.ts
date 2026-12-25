@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getNativeIdentityConfig } from '@/lib/gcp/identity-config'
 import { nativeAdminAuth } from '@/lib/gcp/firebase-admin'
+import { readBoundedBody } from '@/lib/gcp/request-body'
 import { makeCsrf, equalCsrf, trustedOrigin, verifiedIdentity, SESSION_COOKIE, CSRF_COOKIE, SESSION_MS, CSRF_MS } from '@/lib/gcp/session-security'
 
 export const runtime='nodejs'
@@ -22,11 +23,9 @@ export async function POST(request:Request){
   if(!config)return unavailable()
   if(!trustedOrigin(request,config.origin))return json({error:'Invalid request.'},403)
   try {
-    const length=Number(request.headers.get('content-length')??'0')
-    if(!Number.isFinite(length)||length>20000)return json({error:'Invalid request.'},413)
-    const raw=await request.text()
-    if(raw.length>20000)return json({error:'Invalid request.'},413)
-    const body=JSON.parse(raw) as {csrf?:unknown;idToken?:unknown;logout?:unknown}
+    const raw=await readBoundedBody(request,20000)
+    if(raw===null)return json({error:'Invalid request.'},413)
+    const body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)) as {csrf?:unknown;idToken?:unknown;logout?:unknown}
     const stored=(await cookies()).get(CSRF_COOKIE)?.value
     if(!equalCsrf(stored,body.csrf))return json({error:'This sign-in attempt expired. Reload and try again.'},403)
     if(body.logout===true){

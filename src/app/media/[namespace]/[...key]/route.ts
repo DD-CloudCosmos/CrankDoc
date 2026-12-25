@@ -1,6 +1,7 @@
 import { Storage } from '@google-cloud/storage'
 import { Readable } from 'node:stream'
 import { referenceKey,publicMediaType } from '@/lib/gcp/media-path'
+import { MEDIA_CSP } from '@/lib/security-headers'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 function unavailable(status=404) {return new Response('Reference unavailable',{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}})}
@@ -25,7 +26,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{namespace:s
       'X-Content-Type-Options':'nosniff',
       // Even if a reference SVG is navigated directly it cannot execute scripts
       // or interact with the app/session as a same-origin document.
-      'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      'Content-Security-Policy':MEDIA_CSP,
       'Referrer-Policy':'no-referrer',
     }})
   }catch{return unavailable()}

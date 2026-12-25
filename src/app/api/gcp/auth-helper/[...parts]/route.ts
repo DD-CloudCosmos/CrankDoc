@@ -1,5 +1,6 @@
 import { getNativeIdentityConfig } from '@/lib/gcp/identity-config'
 import { helperUrl,helperRedirect } from '@/lib/gcp/auth-helper'
+import { readBoundedBody } from '@/lib/gcp/request-body'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const blocked=()=>new Response('Authentication helper unavailable',{status:503,headers:{'Cache-Control':'private, no-store'}})
@@ -15,8 +16,8 @@ async function proxyHelper(request:Request,{params}:{params:Promise<{parts:strin
     for(const name of ['accept','content-type','user-agent']){
       const value=request.headers.get(name);if(value)headers.set(name,value)
     }
-    const body=request.method==='POST'?await request.text():undefined
-    if(body&&body.length>100000)return new Response('Invalid request',{status:413})
+    const body=request.method==='POST'?await readBoundedBody(request,100000):undefined
+    if(body===null)return new Response('Invalid request',{status:413,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
     const response=await fetch(upstream,{method:request.method,headers,body,redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(10000)})
     const output=new Headers({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
     const content=response.headers.get('content-type');if(content)output.set('Content-Type',content)
