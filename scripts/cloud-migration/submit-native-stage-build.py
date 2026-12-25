@@ -12,11 +12,9 @@ from pathlib import Path
 PATHS = {
     "crankdoc": ["Dockerfile.gcp", ".dockerignore", "package.json", "package-lock.json",
                  "next.config.ts", "tsconfig.json", "postcss.config.mjs", "src", "public", "data"],
-    "maintenance": ["Dockerfile.maintenance", "Dockerfile.maintenance.dockerignore", "package.json",
-                    "package-lock.json", "tsconfig.json", "tsconfig.maintenance.json",
+    "maintenance": ["Dockerfile.maintenance", "Dockerfile.maintenance.dockerignore", "tsconfig.json", "tsconfig.maintenance.json",
                     "scripts/native-maintenance", "scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql", "src/lib/rag"],
-    "reference": ["Dockerfile.reference", "Dockerfile.reference.dockerignore", "package.json",
-                  "package-lock.json", "tsconfig.json", "tsconfig.reference.json", "scripts/native-reference"],
+    "reference": ["Dockerfile.reference", "Dockerfile.reference.dockerignore", "tsconfig.json", "tsconfig.reference.json", "scripts/native-reference"],
 }
 public_keys = ("SITE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_APP_ID")
 parser = argparse.ArgumentParser(description=__doc__)

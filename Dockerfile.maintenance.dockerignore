@@ -26,3 +26,6 @@ scripts/cloud-migration/*
 !scripts/cloud-migration/sql/
 scripts/cloud-migration/sql/*
 !scripts/cloud-migration/sql/04-hosted-workspace-rollback-smoke.sql
+
+scripts/native-maintenance/**/*.test.ts
+src/lib/rag/**/*.test.ts

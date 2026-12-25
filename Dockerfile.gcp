@@ -1,11 +1,11 @@
 # Native Cloud Run candidate; deployments pin the verified resulting image
 # digest. No runtime credential, DB password, provider secret or .env in layers.
-FROM node:22.22.1-bookworm-slim AS deps
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:22.22.1-bookworm-slim AS build
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json next.config.ts tsconfig.json postcss.config.mjs ./
@@ -29,7 +29,15 @@ ENV NEXT_PUBLIC_CRANKDOC_HOSTING=google \
     NEXT_TELEMETRY_DISABLED=1
 RUN test -n "$NEXT_PUBLIC_SITE_URL" && npm run build
 
-FROM node:22.22.1-bookworm-slim AS runtime
+# Exact Debian base layer shared by the official pinned Node build image.
+# Copy the executable only: npm, npx, Yarn, their global dependencies and
+# Node development headers never enter the final image layers. No floating apt upgrade.
+FROM docker.io/library/debian:trixie-slim@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea AS runtime
+RUN groupadd --gid 1000 node && useradd --uid 1000 --gid node --create-home --shell /usr/sbin/nologin node
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+RUN test "$(node --version)" = 'v24.24.0' \
+    && node -e "if (!require('node:tls').rootCertificates.length) process.exit(1)" \
+    && ! command -v npm && ! command -v npx && ! command -v yarn && ! command -v yarnpkg
 WORKDIR /app
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
@@ -43,5 +51,7 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
+# Exercise the traced image-optimization native module in the actual final OS.
+RUN node -e "require('sharp')({create:{width:1,height:1,channels:3,background:'black'}}).png().toBuffer().then(b=>{if(!b.length)process.exit(1)}).catch(()=>process.exit(1))"
 EXPOSE 8080
 CMD ["node","server.js"]

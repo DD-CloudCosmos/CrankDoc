@@ -22,3 +22,5 @@ src
 scripts/*
 !scripts/native-reference/
 !scripts/native-reference/**
+
+scripts/native-reference/**/*.test.ts
