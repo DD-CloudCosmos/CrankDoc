@@ -30,7 +30,7 @@ build stage uses the existing pinned official Node digest and the reviewed
 lockfiles, with no secrets, floating apt upgrades or global npm in final image.
 Receipt/restore have no Firebase Admin package or identity adapter. The worker
 alone includes Firebase Admin. Each final image copies only explicit source
-files, runs UID/GID 65532, and its BuildKit `RUN --network=none` check exercises
+files, runs UID/GID 65532, and its network-disabled image smoke check exercises
 actual Linux Node/CA/module imports, absence of common shell/package tools, and
 credential-free entrypoint refusal. The worker/restore have no mutating default
 command. Mac context installs and entrypoint refusal passed; actual final Linux
@@ -41,8 +41,10 @@ reviewed Git tree, select only that image's `Dockerfile.erasure-<mode>` and the
 literal paths named by its `.dockerignore` allowlist, including the ignore file
 itself. Inspect the archive file listing; do not submit the whole checkout,
 node_modules, migration exports, environment files, private records, state or
-credentials. Build with Linux/amd64 and BuildKit (required for the network-free
-smoke), using the previously approved staging build identity if a paid cloud
+credentials. Build with Linux/amd64 and BuildKit. The receipt helper runs the
+identical built image via `docker run --network=none` before Cloud Build publishes
+it, because the bundled Dockerfile frontend rejects inline `RUN --network=none`.
+Worker/restore remain source-only and retain their inline smoke gates. Use the previously approved staging build identity if a paid cloud
 build is separately authorized. Pin the resulting immutable digest and review
 its scan/provenance before even considering deployment. Do not build receipt,
 worker and restore together merely because the source exists. No new Cloud Build

@@ -96,8 +96,14 @@ with tempfile.TemporaryDirectory(prefix="crankdoc-native-build-") as tmp:
     generation = subprocess.check_output([*gcloud, "storage", "objects", "describe", object_url, "--format=value(generation)"], text=True).strip()
     if not generation.isdigit():
         parser.error("Cannot pin the source generation")
+    steps = [{"name": "gcr.io/cloud-builders/docker", "args": docker_args, **({"env": ["DOCKER_BUILDKIT=1"]} if kind == "erasure-receipt" else {})}]
+    if kind == "erasure-receipt":
+        # The bundled frontend rejects Dockerfile RUN --network=none. Execute
+        # the identical final image with Docker networking disabled instead;
+        # Cloud Build publishes images only after all steps succeed.
+        steps.append({"name": "gcr.io/cloud-builders/docker", "args": ["run", "--rm", "--network=none", "--entrypoint", "/usr/local/bin/node", tag, "scripts/native-erasure/image-smoke.mjs", "receipt"]})
     body = {"source":{"storageSource":{"bucket":project+"-build-input","object":object_name,"generation":generation}},
-            "steps":[{"name":"gcr.io/cloud-builders/docker","args":docker_args, **({"env":["DOCKER_BUILDKIT=1"]} if kind == "erasure-receipt" else {})}], "images":[tag],
+            "steps": steps, "images": [tag],
             "serviceAccount":f"projects/{project}/serviceAccounts/crankdoc-build@{project}.iam.gserviceaccount.com",
             "options":{"logging":"CLOUD_LOGGING_ONLY"},"timeout":"1200s"}
     token = subprocess.check_output([*gcloud, "auth", "print-access-token"], text=True).strip()

@@ -24,6 +24,6 @@ COPY scripts/native-erasure/receipt-service-cli.ts ./scripts/native-erasure/rece
 COPY src/lib/gcp/request-body.ts ./src/lib/gcp/request-body.ts
 ENV NODE_ENV=production TSX_DISABLE_CACHE=1
 USER 65532:65532
-RUN --network=none ["/usr/local/bin/node", "scripts/native-erasure/image-smoke.mjs", "receipt"]
+## Mandatory isolated smoke is run by the approved Cloud Build helper before image publication.
 ENTRYPOINT ["/usr/local/bin/node", "--import", "tsx", "scripts/native-erasure/receipt-service-cli.ts"]
 CMD []
