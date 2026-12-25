@@ -107,6 +107,8 @@ run "registration_denied_without_verified_erasure" {
   variables {
     native_accounts_enabled     = true
     native_registration_enabled = true
+    native_google_enabled       = true
+    native_oauth_helper_enabled = true
     legal_notice_enabled        = true
     legal_notice_reviewed       = true
     legal_registered_office     = "QA Address 1, 1000 Test City, Belgium"
@@ -118,6 +120,28 @@ run "external_vin_transfer_denied_without_review" {
   command = plan
   variables {
     nhtsa_lookup_enabled = true
+  }
+  expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
+}
+
+run "google_only_provider_disables_password_at_source" {
+  command = plan
+  assert {
+    condition     = google_identity_platform_config.identity.sign_in[0].email[0].enabled == false && google_identity_platform_config.identity.sign_in[0].email[0].password_required == false
+    error_message = "Password and email-link sign-in must be disabled directly at Identity Platform."
+  }
+  assert {
+    condition     = google_identity_platform_config.identity.sign_in[0].anonymous[0].enabled == false && google_identity_platform_config.identity.sign_in[0].phone_number[0].enabled == false
+    error_message = "Guest workspace is local; anonymous and phone provider accounts remain disabled."
+  }
+}
+
+run "reject_unapproved_apple_provider" {
+  command = plan
+  variables {
+    native_accounts_enabled     = true
+    native_oauth_helper_enabled = true
+    native_apple_enabled        = true
   }
   expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
 }

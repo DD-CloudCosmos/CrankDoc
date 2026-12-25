@@ -176,6 +176,8 @@ run "reject_signup_relaxation" {
   variables {
     native_accounts_enabled                   = true
     native_registration_enabled               = true
+    native_google_enabled                     = true
+    native_oauth_helper_enabled               = true
     legal_notice_enabled                      = true
     legal_notice_reviewed                     = true
     account_privacy_verified                  = true

@@ -2,9 +2,8 @@
 // This module is used only by the native GCP account UI after the secure
 // same-origin OAuth helper route is deployed. Never initialize on guest pages.
 import { getApps, initializeApp } from 'firebase/app'
-import { getAuth, setPersistence, inMemoryPersistence, GoogleAuthProvider, OAuthProvider,
-  signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendEmailVerification, sendPasswordResetEmail, signOut, type User } from 'firebase/auth'
+import { getAuth, setPersistence, inMemoryPersistence, GoogleAuthProvider,
+  signInWithRedirect, getRedirectResult, signOut, type User } from 'firebase/auth'
 
 function browserAuth() {
   const projectId=process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
@@ -39,11 +38,12 @@ async function establishSession(user:User) {
   if(!response.ok||result.ok!==true)throw new Error(result.error||'Could not establish your account session.')
   // The protected HttpOnly cookie is authoritative. Do not retain tokens in
   // localStorage, or collect social provider access/refresh tokens.
-  await signOut(browserAuth())
 }
 export async function beginNativeOAuth(provider:'google'|'apple') {
+  // Deliberately refuse unapproved providers even if called outside the UI.
+  if(provider!=='google')throw new Error('Only Google sign-in is available.')
   const auth=await authForLogin()
-  const oauth=provider==='google'?new GoogleAuthProvider():new OAuthProvider('apple.com')
+  const oauth=new GoogleAuthProvider()
   // Only authenticate. No additional Google Drive or other API permissions.
   await signInWithRedirect(auth,oauth)
 }
@@ -53,24 +53,10 @@ export function finishNativeOAuth():Promise<boolean> {
     const auth=browserAuth()
     const result=await getRedirectResult(auth)
     if(!result)return false
-    await establishSession(result.user)
-    return true
+    try {await establishSession(result.user);return true}
+    finally {await signOut(auth)}
   })()
   return redirectCompletion
-}
-export async function nativeEmailSignIn(email:string,password:string) {
-  const auth=await authForLogin()
-  const {user}=await signInWithEmailAndPassword(auth,email,password)
-  try {await establishSession(user)} catch(error){await signOut(auth);throw error}
-}
-export async function nativeEmailRegistration(email:string,password:string) {
-  const auth=await authForLogin()
-  const {user}=await createUserWithEmailAndPassword(auth,email,password)
-  try { await sendEmailVerification(user,{url:window.location.origin+'/account'}) }
-  finally {await signOut(auth)}
-}
-export async function nativePasswordRecovery(email:string) {
-  await sendPasswordResetEmail(await authForLogin(),email,{url:window.location.origin+'/account'})
 }
 export async function nativeLogout() {
   const nonce=await csrf()
@@ -93,10 +79,6 @@ async function recoverReceiptUser(user:User):Promise<RecoveryResult>{
 }
 /** Only the receipt-specific endpoint gets this fresh ID token. No normal
  * session exchange; browser auth remains memory-only and is cleared. */
-export async function recoverErasureWithEmail(email:string,password:string){
- const auth=await authForLogin()
- try{const {user}=await signInWithEmailAndPassword(auth,email,password);return await recoverReceiptUser(user)}finally{await signOut(auth)}
-}
 let receiptRedirectCompletion:Promise<RecoveryResult|null>|undefined
 export function finishErasureOAuth():Promise<RecoveryResult|null>{
  if(!receiptRedirectCompletion)receiptRedirectCompletion=(async()=>{

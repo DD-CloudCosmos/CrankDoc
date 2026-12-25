@@ -23,7 +23,7 @@ export type VerifiedIdentity={uid:string;email:string;provider:string}
 export function verifiedIdentity(claims:{uid?:unknown;email?:unknown;email_verified?:unknown;auth_time?:unknown;firebase?:{sign_in_provider?:unknown}},recent=false,now=Math.floor(Date.now()/1000)):VerifiedIdentity|null {
   const {uid,email,email_verified,auth_time}=claims
   const provider=claims.firebase?.sign_in_provider
-  if(typeof uid!=='string'||uid.length<1||uid.length>128||uid.includes('\0')||typeof email!=='string'||!email||email.length>320||email_verified!==true||typeof provider!=='string'||!['password','google.com','apple.com'].includes(provider))return null
+  if(typeof uid!=='string'||uid.length<1||uid.length>128||uid.includes('\0')||typeof email!=='string'||!email||email.length>320||email_verified!==true||provider!=='google.com')return null
   if(recent&&(typeof auth_time!=='number'||!Number.isFinite(auth_time)||auth_time>now+5||now-auth_time>300))return null
   return {uid,email,provider}
 }

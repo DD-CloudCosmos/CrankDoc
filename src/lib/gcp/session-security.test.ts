@@ -11,9 +11,11 @@ describe('GCP native identity security boundary',()=>{
    expect(getNativeIdentityConfig({...base,NEXT_PUBLIC_FIREBASE_PROJECT_ID:'another-project'})).toBeNull()
    expect(getNativeIdentityConfig({...base,CRANKDOC_GCP_SITE_URL:'https://staging.example.com/path'})).toBeNull()
  })
- it('accepts verified recent email or configured social provider only',()=>{
+ it('accepts verified recent Google claims only',()=>{
   expect(verifiedIdentity(claims,true,now)?.uid).toBe('firebase-owner')
-  expect(verifiedIdentity({...claims,firebase:{sign_in_provider:'apple.com'}},true,now)).not.toBeNull()
+  expect(verifiedIdentity({...claims,firebase:{sign_in_provider:'apple.com'}},true,now)).toBeNull()
+  expect(verifiedIdentity({...claims,firebase:{sign_in_provider:'password'}},true,now)).toBeNull()
+  expect(verifiedIdentity({...claims,firebase:{sign_in_provider:'password'}},false,now)).toBeNull()
   expect(verifiedIdentity({...claims,email_verified:false},true,now)).toBeNull()
   expect(verifiedIdentity({...claims,firebase:{sign_in_provider:'anonymous'}},true,now)).toBeNull()
   expect(verifiedIdentity({...claims,auth_time:now-301},true,now)).toBeNull()

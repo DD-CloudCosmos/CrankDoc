@@ -103,7 +103,7 @@ variable "native_google_enabled" {
   default     = false
 }
 variable "native_apple_enabled" {
-  description = "Expose Apple sign-in only after verified provider configuration."
+  description = "Reserved for later reviewed rollout. Must remain false for Google-only launch."
   type        = bool
   default     = false
 }
@@ -288,8 +288,8 @@ resource "google_identity_platform_config" "identity" {
       enabled = false
     }
     email {
-      enabled           = true
-      password_required = true
+      enabled           = false
+      password_required = false
     }
     phone_number {
       enabled = false
@@ -358,7 +358,7 @@ resource "google_cloud_run_v2_service" "app" {
           CRANKDOC_GCP_REGISTRATION_ENABLED = each.key == "public" && var.native_registration_enabled ? "true" : "false"
           CRANKDOC_GCP_OAUTH_HELPER_ENABLED = each.key == "public" && var.native_oauth_helper_enabled ? "true" : "false"
           CRANKDOC_GCP_GOOGLE_ENABLED       = each.key == "public" && var.native_google_enabled ? "true" : "false"
-          CRANKDOC_GCP_APPLE_ENABLED        = each.key == "public" && var.native_apple_enabled ? "true" : "false"
+          CRANKDOC_GCP_APPLE_ENABLED        = "false"
           CRANKDOC_GCP_ADMIN_IAM_VERIFIED   = each.key == "private-admin" && var.native_admin_iam_verified ? "true" : "false"
           CRANKDOC_GCP_SITE_URL             = var.approved_frontend_origin
           CRANKDOC_LEGAL_NOTICE_ENABLED     = each.key == "public" && var.legal_notice_enabled ? "true" : "false"
@@ -408,8 +408,8 @@ resource "google_cloud_run_v2_service" "app" {
       error_message = "External VIN lookup requires reviewed transfer safeguards."
     }
     precondition {
-      condition     = (!var.native_registration_enabled || var.native_accounts_enabled) && (!var.native_oauth_helper_enabled || var.native_accounts_enabled) && (!(var.native_google_enabled || var.native_apple_enabled) || var.native_oauth_helper_enabled)
-      error_message = "Signup and OAuth require native sessions; providers require the same-origin helper."
+      condition     = !var.native_apple_enabled && (!var.native_registration_enabled || (var.native_accounts_enabled && var.native_google_enabled)) && (!var.native_oauth_helper_enabled || var.native_accounts_enabled) && (!var.native_google_enabled || var.native_oauth_helper_enabled)
+      error_message = "Google-only signup and OAuth require native sessions and a same-origin helper; Apple is not enabled."
     }
   }
 }

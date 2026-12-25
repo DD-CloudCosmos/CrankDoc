@@ -39,7 +39,7 @@ export async function POST(request:Request){
     const auth=nativeAdminAuth()
     const claims=await auth.verifyIdToken(body.idToken,true)
     const identity=verifiedIdentity(claims,true)
-    if(!identity)return json({error:'Sign in again using a verified email, Google or Apple account.'},401)
+    if(!identity)return json({error:'Sign in again using a verified Google account.'},401)
     const idToken=body.idToken
     const session=await withNativeSessionAdmission(identity,()=>auth.createSessionCookie(idToken,{expiresIn:SESSION_MS}))
     const response=json({ok:true})

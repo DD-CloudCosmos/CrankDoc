@@ -10,7 +10,7 @@ export const dynamic='force-dynamic'
 export default async function ErasurePage(){
  const config=getErasureIntakeConfig();if(!config)notFound()
  const identity=await getNativeIdentity()
- if(!identity&&getErasureRecoveryConfig())return <div className="mx-auto max-w-[500px] p-5"><RecoveryForm supportEmail={config.supportEmail} providers={[...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_GOOGLE_ENABLED==='true'?['google' as const]:[]),...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_APPLE_ENABLED==='true'?['apple' as const]:[])]}/></div>
+ if(!identity&&getErasureRecoveryConfig())return <div className="mx-auto max-w-[500px] p-5"><RecoveryForm supportEmail={config.supportEmail} providers={[...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_GOOGLE_ENABLED==='true'?['google' as const]:[])]}/></div>
  if(!identity)return <div className="mx-auto max-w-[500px] p-5"><h1 className="text-xl font-semibold">Secure account verification required</h1><p className="mt-3 text-sm">If you already recorded a request and cannot sign in, contact <a href={`mailto:${config.supportEmail}`} className="text-link">{config.supportEmail}</a> with any reference you saved. Do not send passwords or codes.</p><a className="mt-4 inline-block text-link" href="/account">Sign in</a></div>
  let details:{pending:boolean;recent:boolean;binding:string|null}|null=null
  try{
