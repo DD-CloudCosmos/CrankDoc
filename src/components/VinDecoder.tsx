@@ -25,7 +25,7 @@ export function VinDecoder() {
 
     setLoading(true)
     try {
-      const response = await fetch(`/api/vin?vin=${encodeURIComponent(vin)}`)
+      const response = await fetch('/api/vin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vin})})
       if (!response.ok) {
         let message = 'Failed to decode VIN. Please try again.'
         try { const body = await response.json(); if (typeof body.error === 'string') message = body.error } catch { /* use fallback */ }
@@ -94,7 +94,7 @@ export function VinDecoder() {
         </div>
       )}
 
-      <p className="text-[15px] text-muted-foreground">US NHTSA data may not identify European or other market variants. <Link className="text-link underline" href="/bikes">Choose your bike manually</Link>.</p>
+      <p className="text-[15px] text-muted-foreground">When you select Decode, your VIN is sent to the US NHTSA vPIC service for lookup. Its data may not identify European or other market variants. <Link className="text-link underline" href="/bikes">Choose your bike manually</Link>.</p>
       {result && displayFields.length > 0 && (
         <GroupedList header="Decoded VIN Results">
           {displayFields.map(({ label, value }) => (
