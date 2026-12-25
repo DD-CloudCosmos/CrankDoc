@@ -76,6 +76,14 @@ run "edge_guard_attaches_before_web_access" {
     condition     = length(google_compute_security_policy.production) == 1 && !google_cloud_run_v2_service.app["public"].invoker_iam_disabled && !google_cloud_run_v2_service.app["private-admin"].invoker_iam_disabled
     error_message = "The edge guard must be attached while all invocation checks are still enforced."
   }
+  assert {
+    condition     = google_compute_security_policy.production[0].advanced_options_config[0].json_parsing == "STANDARD" && google_compute_security_policy.production[0].advanced_options_config[0].log_level == "NORMAL" && google_compute_security_policy.production[0].advanced_options_config[0].request_body_inspection_size == "64KB"
+    error_message = "Use JSON-aware request-body inspection without verbose logging."
+  }
+  assert {
+    condition     = length([for rule in google_compute_security_policy.production[0].rule : rule if contains([200, 210], rule.priority) && rule.preview && can(regex("v422-stable", rule.match[0].expr[0].expression))]) == 2
+    error_message = "Both latest stable WAF rules must remain in preview until tuned."
+  }
 }
 
 run "public_web_denied_without_reviewed_legal_notice" {

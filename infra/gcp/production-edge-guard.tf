@@ -4,6 +4,11 @@ resource "google_compute_security_policy" "production" {
   project = var.project_id
   name    = "crankdoc-production-edge"
   type    = "CLOUD_ARMOR"
+  advanced_options_config {
+    json_parsing                 = "STANDARD"
+    request_body_inspection_size = "64KB"
+    log_level                    = "NORMAL"
+  }
   # The canonical host is mandatory. The default Cloud Run URI is disabled.
   rule {
     priority = 100
@@ -22,7 +27,7 @@ resource "google_compute_security_policy" "production" {
     preview  = true
     match {
       expr {
-        expression = "evaluatePreconfiguredWaf('sqli-v33-stable', {'sensitivity': 1})"
+        expression = "evaluatePreconfiguredWaf('sqli-v422-stable', {'sensitivity': 1})"
       }
     }
     description = "SQL injection detection, preview during QA"
@@ -33,7 +38,7 @@ resource "google_compute_security_policy" "production" {
     preview  = true
     match {
       expr {
-        expression = "evaluatePreconfiguredWaf('xss-v33-stable', {'sensitivity': 1})"
+        expression = "evaluatePreconfiguredWaf('xss-v422-stable', {'sensitivity': 1})"
       }
     }
     description = "Cross-site scripting detection, preview during QA"
