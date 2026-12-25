@@ -9,6 +9,16 @@ variable "production_frontend_enabled" {
   type    = bool
   default = false
 }
+variable "production_web_access_enabled" {
+  description = "Activate unauthenticated web access only after the edge guard is attached and verified."
+  type        = bool
+  default     = false
+}
+variable "production_edge_guard_enabled" {
+  description = "Enable approved production-only Cloud Armor Standard protection before public web access."
+  type        = bool
+  default     = false
+}
 locals {
   production_certificate = var.environment == "production" && var.production_certificate_preparation_enabled
   production_frontend    = local.production_certificate && var.production_frontend_enabled
@@ -88,6 +98,7 @@ resource "google_compute_backend_service" "production" {
   load_balancing_scheme = "EXTERNAL_MANAGED"
   protocol              = "HTTP"
   enable_cdn            = false
+  security_policy       = var.production_edge_guard_enabled ? google_compute_security_policy.production[0].id : null
   backend {
     group = google_compute_region_network_endpoint_group.production[0].id
   }

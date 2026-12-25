@@ -312,6 +312,10 @@ resource "google_cloud_run_v2_service" "app" {
   deletion_protection = true
   ingress             = each.key == "public" && local.production_frontend ? "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" : "INGRESS_TRAFFIC_ALL"
   iap_enabled         = var.environment == "staging" && each.key == "public" && var.staging_browser_qa_enabled
+  # Domain-restricted sharing stays intact. Only the approved public web
+  # service may accept unauthenticated requests behind the protected LB.
+  invoker_iam_disabled = each.key == "public" && local.production_frontend && var.allow_public_invocation && var.production_edge_guard_enabled && var.production_web_access_enabled
+  default_uri_disabled = each.key == "public" && local.production_frontend && var.allow_public_invocation && var.production_edge_guard_enabled && var.production_web_access_enabled
   template {
     service_account                  = google_service_account.runtime[each.key].email
     execution_environment            = "EXECUTION_ENVIRONMENT_GEN2"
@@ -372,8 +376,12 @@ resource "google_cloud_run_v2_service" "app" {
       error_message = "Supply reviewed immutable container digest and authorized QA/admin invokers."
     }
     precondition {
-      condition     = !var.allow_public_invocation || (local.production_frontend && var.environment == "production")
-      error_message = "Direct public invocation is forbidden; the approved production frontend is required."
+      condition     = !var.allow_public_invocation || (local.production_frontend && var.environment == "production" && var.production_edge_guard_enabled)
+      error_message = "Public invocation requires the approved production frontend and its edge guard."
+    }
+    precondition {
+      condition     = !var.production_web_access_enabled || (local.production_frontend && var.environment == "production" && var.allow_public_invocation && var.production_edge_guard_enabled)
+      error_message = "Public web access requires the verified production front door and edge guard."
     }
     precondition {
       condition     = (!var.native_registration_enabled || var.native_accounts_enabled) && (!var.native_oauth_helper_enabled || var.native_accounts_enabled) && (!(var.native_google_enabled || var.native_apple_enabled) || var.native_oauth_helper_enabled)
@@ -391,14 +399,6 @@ resource "google_cloud_run_v2_service_iam_member" "approved_invokers" {
   name     = google_cloud_run_v2_service.app[each.value.workload].name
   role     = "roles/run.invoker"
   member   = each.value.member
-}
-resource "google_cloud_run_v2_service_iam_member" "public" {
-  count    = var.deploy_application && var.environment == "production" && var.allow_public_invocation ? 1 : 0
-  project  = var.project_id
-  location = local.region
-  name     = google_cloud_run_v2_service.app["public"].name
-  role     = "roles/run.invoker"
-  member   = "allUsers"
 }
 output "cloud_sql_instance_connection_name" {
   value = google_sql_database_instance.postgres.connection_name
