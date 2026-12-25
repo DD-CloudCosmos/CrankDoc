@@ -5,11 +5,12 @@ import { POST as helperPost } from './auth-helper/[...parts]/route'
 
 const origin = 'https://staging.example.test'
 const csrf = 'A'.repeat(43)
-const { verifyIdToken, createSessionCookie, upstreamFetch } = vi.hoisted(() => ({
-  verifyIdToken: vi.fn(), createSessionCookie: vi.fn(), upstreamFetch: vi.fn(),
+const { verifyIdToken, createSessionCookie, upstreamFetch, withNativeSessionAdmission } = vi.hoisted(() => ({
+  verifyIdToken: vi.fn(), createSessionCookie: vi.fn(), upstreamFetch: vi.fn(), withNativeSessionAdmission:vi.fn(),
 }))
 vi.mock('@/lib/gcp/identity-config', () => ({ getNativeIdentityConfig: () => ({ projectId: 'crankdoc-staging', origin: 'https://staging.example.test' }) }))
 vi.mock('@/lib/gcp/firebase-admin', () => ({ nativeAdminAuth: () => ({ verifyIdToken, createSessionCookie }) }))
+vi.mock('@/lib/gcp/cloud-sql',()=>({withNativeSessionAdmission}))
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'A'.repeat(43) }) }) }))
 
 function streamingRequest(path: string, chunks: Uint8Array[], extraHeaders: Record<string, string> = {}) {
@@ -31,6 +32,7 @@ const params = { params: Promise.resolve({ parts: ['handler'] }) }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  withNativeSessionAdmission.mockImplementation(async (_identity,issue)=>issue())
   vi.stubEnv('CRANKDOC_GCP_OAUTH_HELPER_ENABLED', 'true')
   vi.stubGlobal('fetch', upstreamFetch)
   upstreamFetch.mockResolvedValue(new Response('synthetic response', { status: 200, headers: { 'content-type': 'text/plain' } }))
@@ -77,10 +79,21 @@ describe('session input caps', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ok:true})
     expect(verifyIdToken).toHaveBeenCalledWith('synthetic-id-token',true)
+    expect(withNativeSessionAdmission).toHaveBeenCalledOnce()
+    expect(withNativeSessionAdmission.mock.calls[0][0].uid).toBe('synthetic-user')
     expect(response.headers.get('set-cookie')).toContain('__Host-crankdoc-gcp-session=synthetic-session')
     expect(response.headers.get('set-cookie')).toContain('HttpOnly')
     expect(response.headers.get('set-cookie')).toContain('Secure')
     expect(response.headers.get('set-cookie')).toContain('SameSite=lax')
+  })
+  it('never mints or returns a cookie when verified identity admission is denied', async()=>{
+    verifyIdToken.mockResolvedValue({uid:'synthetic-deleting',email:'rider@example.test',email_verified:true,auth_time:Math.floor(Date.now()/1000),firebase:{sign_in_provider:'google.com'}})
+    withNativeSessionAdmission.mockRejectedValueOnce(Error('Account unavailable'))
+    const {request}=streamingRequest('/api/gcp/session',[encode(JSON.stringify({csrf,idToken:'synthetic-id-token'}))])
+    const response=await sessionPost(request)
+    expect(response.status).toBe(401)
+    expect(createSessionCookie).not.toHaveBeenCalled()
+    expect(response.headers.get('set-cookie')).toBeNull()
   })
   it('keeps valid same-origin logout (including cookie clearing) working', async () => {
     const raw = encode(JSON.stringify({ csrf, logout: true }))

@@ -6,10 +6,11 @@ const root = readJson('../../package-lock.json');
 const identity = (path, entry) => [path.split('node_modules/').at(-1), entry.version, entry.resolved, entry.integrity].join('|');
 const rootRecords = new Set(Object.entries(root.packages).filter(([path]) => path).map(([path, entry]) => identity(path, entry)));
 const common = ['@google-cloud/cloud-sql-connector', '@google-cloud/storage', 'pg', 'tsx'];
-for (const [kind, direct] of [['maintenance', [...common, '@anthropic-ai/sdk', 'openai', 'pdf-parse']], ['reference', common]]) {
+for (const [kind, direct] of [['maintenance', [...common, '@anthropic-ai/sdk', 'openai', 'pdf-parse']], ['reference', common], ['erasure', [...common, 'firebase-admin']], ['receipt', [...common, 'google-auth-library']]]) {
   test(`${kind} runtime lock is limited to declared dependencies from the reviewed root lock`, () => {
-    const manifest = readJson(`../native-${kind}/runtime/package.json`);
-    const lock = readJson(`../native-${kind}/runtime/package-lock.json`);
+    const directory=kind==='receipt'?'../native-erasure/receipt-runtime':`../native-${kind}/runtime`;
+    const manifest = readJson(`${directory}/package.json`);
+    const lock = readJson(`${directory}/package-lock.json`);
     assert.deepEqual(Object.keys(manifest.dependencies).sort(), direct.sort());
     assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies);
     assert.equal(manifest.engines.node, root.packages[''].engines.node);

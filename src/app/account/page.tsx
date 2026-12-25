@@ -6,6 +6,7 @@ import { nativeReferenceEnabled } from '@/lib/gcp/reference-repository'
 import { NativeAccountForm } from './NativeAccountForm'
 import { ACCOUNT_UNAVAILABLE } from '@/lib/accountAvailability'
 import { AccountForm } from './AccountForm'
+import {getErasureIntakeConfig} from '@/lib/gcp/erasure-intake-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const next=/^\/(?:account|auth|api)(?:\/|$)/i.test(path)?'/garage':requested
   if(account && (params.manage!=='1'||params.next!==undefined))redirect(next)
   return <div className="mx-auto max-w-[500px] px-4 py-6 sm:py-12">
-    {nativeReferenceEnabled()?<NativeAccountForm signedIn={Boolean(account)} emailAddress={account?.email} next={next} registrationEnabled={process.env.CRANKDOC_GCP_REGISTRATION_ENABLED==='true'} providers={[
+    {nativeReferenceEnabled()?<NativeAccountForm erasureEnabled={Boolean(getErasureIntakeConfig())} signedIn={Boolean(account)} emailAddress={account?.email} next={next} registrationEnabled={process.env.CRANKDOC_GCP_REGISTRATION_ENABLED==='true'} providers={[
       ...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_GOOGLE_ENABLED==='true'?['google' as const]:[]),
       ...(process.env.CRANKDOC_GCP_OAUTH_HELPER_ENABLED==='true'&&process.env.CRANKDOC_GCP_APPLE_ENABLED==='true'?['apple' as const]:[])
     ]}/>:<AccountForm signedIn={Boolean(account)} emailAddress={account?.email || undefined} next={next} invalidLink={params.error === 'invalid-link'} />}

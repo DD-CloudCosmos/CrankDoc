@@ -1,4 +1,4 @@
-import { timingSafeEqual, randomBytes } from 'node:crypto'
+import { timingSafeEqual, randomBytes, createHmac } from 'node:crypto'
 
 export const SESSION_COOKIE='__Host-crankdoc-gcp-session'
 export const CSRF_COOKIE='__Host-crankdoc-gcp-csrf'
@@ -12,6 +12,12 @@ export function equalCsrf(cookie:unknown, body:unknown):boolean {
 export function trustedOrigin(request:Request,origin:string):boolean {
   // Require exact Origin for browser mutation, not forwarded host or Referer.
   return request.headers.get('origin')===origin&&request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()==='application/json'
+}
+/** Bind a displayed irreversible confirmation to the exact protected session,
+ * without exposing the cookie or accepting a client user identifier. */
+export function erasureConfirmationBinding(token:unknown):string|null{
+ if(typeof token!=='string'||!token||token.length>16000)return null
+ return createHmac('sha256',token).update('crankdoc-erasure-confirmation-v1').digest('base64url')
 }
 export type VerifiedIdentity={uid:string;email:string;provider:string}
 export function verifiedIdentity(claims:{uid?:unknown;email?:unknown;email_verified?:unknown;auth_time?:unknown;firebase?:{sign_in_provider?:unknown}},recent=false,now=Math.floor(Date.now()/1000)):VerifiedIdentity|null {

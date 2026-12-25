@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach,afterEach } from 'vitest'
 
 // Mock global fetch
 const mockFetch = vi.fn()
@@ -7,10 +7,17 @@ vi.stubGlobal('fetch', mockFetch)
 const request = (body: unknown, origin='http://localhost') => new Request('http://localhost/api/vin', {
   method:'POST', headers:{'content-type':'application/json',origin},body:JSON.stringify(body)
 })
+afterEach(()=>vi.unstubAllEnvs())
 describe('POST /api/vin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
+
+  it('does not send a VIN overseas when native external lookup is not explicitly enabled', async()=>{
+    vi.stubEnv('NEXT_PUBLIC_CRANKDOC_HOSTING','google');vi.stubEnv('CRANKDOC_NHTSA_LOOKUP_ENABLED','false');
+    const {POST}=await import('./route');const response=await POST(request({vin:'12345678901234567'}));
+    expect(response.status).toBe(503);expect(mockFetch).not.toHaveBeenCalled();
+  });
 
   it('returns 400 when VIN parameter is missing', async () => {
     const { POST } = await import('./route')

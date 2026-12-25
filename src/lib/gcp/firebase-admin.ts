@@ -15,12 +15,12 @@ export function nativeAdminAuth() {
 }
 
 /** Verify every private server action; checking revocation is deliberate. */
-export async function getNativeIdentity():Promise<VerifiedIdentity|null> {
+export async function getNativeIdentity(recent=false):Promise<VerifiedIdentity|null> {
   if(!getNativeIdentityConfig())return null
   try {
     const token=(await cookies()).get(SESSION_COOKIE)?.value
     if(!token)return null
     const claims=await nativeAdminAuth().verifySessionCookie(token,true)
-    return verifiedIdentity(claims)
+    return verifiedIdentity(claims,recent)
   } catch {return null}
 }

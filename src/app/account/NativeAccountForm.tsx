@@ -18,7 +18,7 @@ const messageForError=(error:unknown)=>{
   // Avoid exposing provider tokens, email existence or internal diagnostics.
   return 'Could not complete sign-in. Check your details or try again.'
 }
-export function NativeAccountForm({signedIn,emailAddress,next,providers,registrationEnabled=false}:{signedIn:boolean;emailAddress?:string;next:string;providers:Provider[];registrationEnabled?:boolean}){
+export function NativeAccountForm({signedIn,emailAddress,next,providers,registrationEnabled=false,erasureEnabled=false}:{signedIn:boolean;emailAddress?:string;next:string;providers:Provider[];registrationEnabled?:boolean;erasureEnabled?:boolean}){
   const [mode,setMode]=useState<Mode>('sign-in')
   const [email,setEmail]=useState('')
   const [password,setPassword]=useState('')
@@ -58,7 +58,7 @@ export function NativeAccountForm({signedIn,emailAddress,next,providers,registra
     <p className="my-4 text-[15px] leading-relaxed text-muted-foreground">Keep your bikes and diagnostic work private, and open them on your other devices.</p>
     {error&&<p role="alert" className="mb-4 rounded-xl bg-danger-background p-3 text-danger-foreground text-sm">{error}</p>}
     {message&&<p role="status" className="mb-4 rounded-xl bg-secondary p-3 text-sm">{message}</p>}
-    {signedIn?<div className="space-y-3"><p className="text-sm break-all text-muted-foreground">{emailAddress}</p><Button disabled={busy} className="w-full" variant="outline" onClick={()=>void logout()}>{busy?'Signing out…':'Sign out'}</Button><a href="/garage" className="flex min-h-11 items-center justify-center text-sm font-medium text-link">Back to workshop</a></div>:
+    {signedIn?<div className="space-y-3"><p className="text-sm break-all text-muted-foreground">{emailAddress}</p><Button disabled={busy} className="w-full" variant="outline" onClick={()=>void logout()}>{busy?'Signing out…':'Sign out'}</Button><a href="/garage" className="flex min-h-11 items-center justify-center text-sm font-medium text-link">Back to workshop</a>{erasureEnabled&&<a href="/account/erasure" className="flex min-h-11 items-center justify-center text-sm text-danger-foreground">Delete account</a>}</div>:
       <>
       {mode!=='recover'&&providers.length>0&&<div className="mb-5 space-y-3">
         {providers.map(provider=><Button type="button" key={provider} disabled={busy} variant="outline" className="h-12 w-full justify-between" onClick={()=>void social(provider)}>Continue with {provider==='google'?'Google':'Apple'}<ArrowRight aria-hidden/></Button>)}
@@ -71,6 +71,7 @@ export function NativeAccountForm({signedIn,emailAddress,next,providers,registra
         <Button type="submit" className="w-full h-14 justify-between" disabled={busy}>{busy?'Please wait…':mode==='register'?'Create account':mode==='recover'?'Send recovery link':'Sign in'}<ArrowRight aria-hidden/></Button>
         {(registrationEnabled||mode!=='sign-in')&&<button type="button" className="min-h-11 w-full text-center text-sm text-link" onClick={()=>switchMode(mode==='sign-in'?'register':'sign-in')}>{mode==='sign-in'?'Create an account':'Back to sign in'}</button>}
       </form>
+      {erasureEnabled&&<a href="/account/erasure" className="mt-3 flex min-h-11 items-center justify-center text-sm text-link">Check an existing deletion request</a>}
       </>}
   </section>
 }

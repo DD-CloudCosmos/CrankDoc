@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getNativeIdentityConfig } from '@/lib/gcp/identity-config'
 import { nativeAdminAuth } from '@/lib/gcp/firebase-admin'
+import { withNativeSessionAdmission } from '@/lib/gcp/cloud-sql'
 import { readBoundedBody } from '@/lib/gcp/request-body'
 import { makeCsrf, equalCsrf, trustedOrigin, verifiedIdentity, SESSION_COOKIE, CSRF_COOKIE, SESSION_MS, CSRF_MS } from '@/lib/gcp/session-security'
 
@@ -37,8 +38,10 @@ export async function POST(request:Request){
     if(typeof body.idToken!=='string'||!body.idToken||body.idToken.length>16000)return json({error:'Invalid authentication.'},400)
     const auth=nativeAdminAuth()
     const claims=await auth.verifyIdToken(body.idToken,true)
-    if(!verifiedIdentity(claims,true))return json({error:'Sign in again using a verified email, Google or Apple account.'},401)
-    const session=await auth.createSessionCookie(body.idToken,{expiresIn:SESSION_MS})
+    const identity=verifiedIdentity(claims,true)
+    if(!identity)return json({error:'Sign in again using a verified email, Google or Apple account.'},401)
+    const idToken=body.idToken
+    const session=await withNativeSessionAdmission(identity,()=>auth.createSessionCookie(idToken,{expiresIn:SESSION_MS}))
     const response=json({ok:true})
     response.cookies.set(SESSION_COOKIE,session,{...opts,maxAge:SESSION_MS/1000})
     response.cookies.set(CSRF_COOKIE,'',{...opts,maxAge:0})

@@ -298,6 +298,9 @@ resource "google_identity_platform_config" "identity" {
   client {
     permissions {
       disabled_user_signup = !var.native_registration_enabled
+      # Prevent identity-only client deletion leaving a private SQL workspace orphaned.
+      # Public registration remains gated until coordinated erasure is complete.
+      disabled_user_deletion = true
     }
   }
   depends_on = [google_project_service.required]
@@ -358,10 +361,19 @@ resource "google_cloud_run_v2_service" "app" {
           CRANKDOC_GCP_APPLE_ENABLED        = each.key == "public" && var.native_apple_enabled ? "true" : "false"
           CRANKDOC_GCP_ADMIN_IAM_VERIFIED   = each.key == "private-admin" && var.native_admin_iam_verified ? "true" : "false"
           CRANKDOC_GCP_SITE_URL             = var.approved_frontend_origin
+          CRANKDOC_LEGAL_NOTICE_ENABLED     = each.key == "public" && var.legal_notice_enabled ? "true" : "false"
+          CRANKDOC_NHTSA_LOOKUP_ENABLED     = each.key == "public" && var.nhtsa_lookup_enabled ? "true" : "false"
         }
         content {
           name  = env.key
           value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = each.key == "public" && var.legal_notice_enabled ? [1] : []
+        content {
+          name  = "CRANKDOC_LEGAL_REGISTERED_OFFICE"
+          value = var.legal_registered_office
         }
       }
       env {
@@ -382,6 +394,18 @@ resource "google_cloud_run_v2_service" "app" {
     precondition {
       condition     = !var.production_web_access_enabled || (local.production_frontend && var.environment == "production" && var.allow_public_invocation && var.production_edge_guard_enabled)
       error_message = "Public web access requires the verified production front door and edge guard."
+    }
+    precondition {
+      condition     = !var.production_web_access_enabled || (var.legal_notice_enabled && var.legal_notice_reviewed && length(trimspace(var.legal_registered_office)) >= 20)
+      error_message = "Public access requires a reviewed, accessible legal notice and verified company address."
+    }
+    precondition {
+      condition     = !var.native_registration_enabled || (var.legal_notice_enabled && var.legal_notice_reviewed && var.account_privacy_verified)
+      error_message = "Registration requires the reviewed legal notice and verified account privacy/erasure workflow."
+    }
+    precondition {
+      condition     = !var.nhtsa_lookup_enabled || var.nhtsa_transfer_reviewed
+      error_message = "External VIN lookup requires reviewed transfer safeguards."
     }
     precondition {
       condition     = (!var.native_registration_enabled || var.native_accounts_enabled) && (!var.native_oauth_helper_enabled || var.native_accounts_enabled) && (!(var.native_google_enabled || var.native_apple_enabled) || var.native_oauth_helper_enabled)

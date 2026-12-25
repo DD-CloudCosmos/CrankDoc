@@ -45,6 +45,9 @@ run "approved_frontend_routes_only_public_workload" {
     allow_public_invocation                    = true
     production_edge_guard_enabled              = true
     production_web_access_enabled              = true
+    legal_notice_enabled                       = true
+    legal_notice_reviewed                      = true
+    legal_registered_office                    = "QA Address 1, 1000 Test City, Belgium"
   }
   assert {
     condition     = length(google_compute_region_network_endpoint_group.production) == 1 && google_cloud_run_v2_service.app["public"].ingress == "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" && google_cloud_run_v2_service.app["private-admin"].ingress == "INGRESS_TRAFFIC_ALL" && google_cloud_run_v2_service.app["public"].invoker_iam_disabled && google_cloud_run_v2_service.app["public"].default_uri_disabled && !google_cloud_run_v2_service.app["private-admin"].invoker_iam_disabled && !google_cloud_run_v2_service.app["private-admin"].default_uri_disabled && length(google_compute_security_policy.production) == 1
@@ -73,4 +76,40 @@ run "edge_guard_attaches_before_web_access" {
     condition     = length(google_compute_security_policy.production) == 1 && !google_cloud_run_v2_service.app["public"].invoker_iam_disabled && !google_cloud_run_v2_service.app["private-admin"].invoker_iam_disabled
     error_message = "The edge guard must be attached while all invocation checks are still enforced."
   }
+}
+
+run "public_web_denied_without_reviewed_legal_notice" {
+  command = plan
+  variables {
+    project_id                                 = "crankdoc-production-test"
+    environment                                = "production"
+    approved_frontend_origin                   = "https://crankdoc.example.test"
+    database_tier                              = "db-custom-1-3840"
+    production_certificate_preparation_enabled = true
+    production_frontend_enabled                = true
+    allow_public_invocation                    = true
+    production_edge_guard_enabled              = true
+    production_web_access_enabled              = true
+  }
+  expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
+}
+
+run "registration_denied_without_verified_erasure" {
+  command = plan
+  variables {
+    native_accounts_enabled     = true
+    native_registration_enabled = true
+    legal_notice_enabled        = true
+    legal_notice_reviewed       = true
+    legal_registered_office     = "QA Address 1, 1000 Test City, Belgium"
+  }
+  expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
+}
+
+run "external_vin_transfer_denied_without_review" {
+  command = plan
+  variables {
+    nhtsa_lookup_enabled = true
+  }
+  expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
 }

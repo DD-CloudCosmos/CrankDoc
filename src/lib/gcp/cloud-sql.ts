@@ -1,6 +1,7 @@
 import { Connector, IpAddressTypes, AuthTypes } from '@google-cloud/cloud-sql-connector'
 import { Pool } from 'pg'
 import { getNativeIdentity } from './firebase-admin'
+import type { VerifiedIdentity } from './session-security'
 import { inNativeTransaction } from './sql-transaction'
 
 let poolPromise:Promise<Pool>|undefined
@@ -28,6 +29,41 @@ async function pool() {
   return poolPromise
 }
 type Queryable=Pick<import('pg').PoolClient,'query'>
+// The forced RLS policy exposes only this transaction's identity marker. A
+// missing foundation migration, query error, or ambiguous result fails closed.
+async function assertIdentityActive(db:Queryable){
+  const {rows}=await db.query<{suppressed:boolean}>("SELECT EXISTS(SELECT 1 FROM public.account_erasure_requests WHERE identity_uid=nullif(current_setting('crankdoc.identity_uid',true),'')) AS suppressed")
+  if(rows.length!==1||rows[0].suppressed!==false)throw new Error('Account access unavailable')
+}
+/** Called only after Firebase ID token verification. Hold the UID lock through
+ * the cookie-issuance decision; a failed DB commit does not return the cookie. */
+export async function withNativeSessionAdmission<T>(identity:VerifiedIdentity,issue:()=>Promise<T>):Promise<T>{
+  if(process.env.CRANKDOC_GCP_WORKLOAD!=='public')throw new Error('Wrong workload')
+  return inNativeTransaction(await pool(),'workspace',identity.uid,async db=>{
+    await assertIdentityActive(db)
+    return issue()
+  })
+}
+/** Feature-gated owner intake. Runtime role membership remains ungranted in
+ * the source-only candidate.
+ * Reverify the recent cookie here; request callers never supply a target UID. */
+export async function withNativeErasureRequest<T>(work:(db:Queryable,uid:string)=>Promise<T>):Promise<T|null>{
+  if(process.env.CRANKDOC_GCP_WORKLOAD!=='public'||process.env.CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED!=='true')throw new Error('Erasure intake unavailable')
+  const identity=await getNativeIdentity(true)
+  if(!identity)return null
+  return inNativeTransaction(await pool(),'erasureRequest',identity.uid,db=>work(db,identity.uid))
+}
+
+/** Status uses a separate SELECT-only role and read-only transaction. A still
+ * verified (not necessarily recent) cookie may recover its existing reference;
+ * it cannot create a suppression marker or choose a target. */
+export async function withNativeErasureStatus<T>(work:(db:Queryable,uid:string)=>Promise<T>):Promise<T|null>{
+  if(process.env.CRANKDOC_GCP_WORKLOAD!=='public'||process.env.CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED!=='true')throw new Error('Erasure status unavailable')
+  const identity=await getNativeIdentity()
+  if(!identity)return null
+  return inNativeTransaction(await pool(),'erasureStatus',identity.uid,db=>work(db,identity.uid))
+}
+
 export async function withCatalogue<T>(work:(db:Queryable)=>Promise<T>) {
   if(process.env.CRANKDOC_GCP_WORKLOAD!=='public')throw new Error('Wrong workload')
   return inNativeTransaction(await pool(),'catalogue',null,work)
@@ -37,6 +73,7 @@ export async function withWorkspace<T>(expectedOwner:string|null,work:(db:Querya
   const identity=await getNativeIdentity()
   if(!identity)throw new Error('Sign in to your private workspace')
   return inNativeTransaction(await pool(),'workspace',identity.uid,async db=>{
+    await assertIdentityActive(db)
     // Only the verified Firebase UID, not email nor client owner, is used to
     // create/read its internal owner mapping. Concurrent first login is atomic.
     await db.query('INSERT INTO public.app_users(identity_uid) VALUES($1) ON CONFLICT(identity_uid) DO NOTHING',[identity.uid])

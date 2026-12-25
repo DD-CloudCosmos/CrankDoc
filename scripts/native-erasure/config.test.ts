@@ -1,0 +1,22 @@
+import {describe,expect,it} from 'vitest'
+import {assertErasureConfig,approvedRequest} from './config'
+const project='crankdoc-staging-20261224',id='11111111-1111-4111-8111-111111111111'
+const worker={CRANKDOC_ERASURE_ENVIRONMENT:'staging',CRANKDOC_GCP_PROJECT_ID:project,CRANKDOC_CLOUD_SQL_INSTANCE:`${project}:europe-west1:crankdoc-postgres`,CRANKDOC_CLOUD_SQL_IAM_USER:`crankdoc-erasure-worker@${project}.iam`,CRANKDOC_ERASURE_LEDGER_BUCKET:`${project}-erasure-ledger`,CRANKDOC_CLOUD_SQL_DATABASE:'crankdoc',CLOUD_RUN_JOB:'crankdoc-erasure',CLOUD_RUN_EXECUTION:'synthetic',CRANKDOC_ERASURE_WORKER_ENABLED:'true',CRANKDOC_GCP_WORKLOAD:'private-erasure-worker'}
+const restoreInstance=`${project}:europe-west1:crankdoc-erasure-restore-synthetic`
+const restore={...worker,CRANKDOC_CLOUD_SQL_INSTANCE:restoreInstance,CRANKDOC_CLOUD_SQL_IAM_USER:`crankdoc-erasure-restore@${project}.iam`,CLOUD_RUN_JOB:'crankdoc-erasure-restore',CRANKDOC_GCP_WORKLOAD:'private-erasure-restore',CRANKDOC_ERASURE_RESTORE_ENABLED:'true',CRANKDOC_ERASURE_APPROVED_RESTORE_INSTANCE:restoreInstance,CRANKDOC_ERASURE_RESTORE_TRAFFIC_CLOSED:'yes'}
+describe('private staging-only erasure job gates',()=>{
+ it('requires exact staging workload, no static credential file, fixed project and account',()=>{
+  expect(assertErasureConfig('worker',worker).role).toBe('crankdoc_erasure_worker')
+  for(const changed of [{CRANKDOC_ERASURE_WORKER_ENABLED:'false'},{CRANKDOC_ERASURE_ENVIRONMENT:'production-approved'},{CRANKDOC_GCP_WORKLOAD:'public'},{CRANKDOC_GCP_PROJECT_ID:'crankdoc-production-20261224'},{GOOGLE_APPLICATION_CREDENTIALS:'synthetic.json'},{CRANKDOC_CLOUD_SQL_IAM_USER:'other'},{CRANKDOC_ERASURE_LEDGER_BUCKET:'other'},{CLOUD_RUN_JOB:'other'},{CLOUD_RUN_EXECUTION:''}])expect(()=>assertErasureConfig('worker',{...worker,...changed})).toThrow()
+ })
+ it('accepts only exact approved opaque request UUID, no target UID or default mutation',()=>{
+  expect(approvedRequest(['process','--request-id',id,'--apply','yes'],{CRANKDOC_ERASURE_APPROVED_REQUEST_ID:id})).toBe(id)
+  for(const args of [[],['process','--uid','synthetic-A','--apply','yes'],['process','--request-id',id,'--apply','no']])expect(()=>approvedRequest(args,{CRANKDOC_ERASURE_APPROVED_REQUEST_ID:id})).toThrow()
+  expect(()=>approvedRequest(['process','--request-id',id,'--apply','yes'],{})).toThrow()
+ })
+ it('requires separate explicitly approved isolated restore instance and traffic-closed assertion',()=>{
+  expect(assertErasureConfig('restore',restore).role).toBe('crankdoc_erasure_restore')
+  expect(()=>assertErasureConfig('restore',worker)).toThrow()
+  for(const changed of [{CRANKDOC_ERASURE_RESTORE_TRAFFIC_CLOSED:'no'},{CRANKDOC_ERASURE_APPROVED_RESTORE_INSTANCE:'wrong'},{CRANKDOC_CLOUD_SQL_INSTANCE:worker.CRANKDOC_CLOUD_SQL_INSTANCE},{CRANKDOC_ERASURE_RESTORE_ENABLED:'false'}])expect(()=>assertErasureConfig('restore',{...restore,...changed})).toThrow()
+ })
+})

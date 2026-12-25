@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { readBoundedBody } from '@/lib/gcp/request-body'
+import { vinLookupEnabled } from '@/lib/gcp/vin-lookup'
 import { trustedOrigin } from '@/lib/gcp/session-security'
 import type { VinDecodedResult } from '@/types/database.types'
 
@@ -20,6 +21,7 @@ export function GET(): NextResponse {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if(!vinLookupEnabled())return json({error:'VIN lookup is temporarily unavailable. Choose your bike manually.'},503)
   let origin: string
   try { origin=new URL(process.env.CRANKDOC_GCP_SITE_URL || request.url).origin } catch { return json({error:'Invalid request.'},403) }
   if (!trustedOrigin(request,origin)) return json({error:'Invalid request.'},403)
