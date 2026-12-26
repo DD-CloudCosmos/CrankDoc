@@ -8,6 +8,10 @@ import { Analytics } from "@/components/Analytics";
 import { JsonLd } from "@/components/JsonLd";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { siteOrigin,isIndexable } from "@/lib/siteOrigin";
+import { connection } from "next/server";
+import { getNativeIdentityConfig } from "@/lib/gcp/identity-config";
+import { getLegalRegisteredOffice } from "@/lib/gcp/legal-notice";
+import { vinLookupEnabled } from "@/lib/gcp/vin-lookup";
 import { generateWebApplicationSchema } from "@/lib/structuredData";
 
 // Inter is only the fallback: Apple devices render the system font (SF Pro) first.
@@ -53,11 +57,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const native=process.env.NEXT_PUBLIC_CRANKDOC_HOSTING==="google";
+  // Native account/legal controls are runtime-only; never bake stale availability
+  // into the cached landing page or send private runtime values to the client.
+  if(native)await connection();
   return (
     <html lang="en" className={inter.variable}>
       <body
@@ -71,7 +79,7 @@ export default function RootLayout({
         </a>
         <JsonLd data={generateWebApplicationSchema()} />
         <OfflineIndicator />
-        <AppFrame>{children}</AppFrame>
+        <AppFrame accountsEnabled={!native||Boolean(getNativeIdentityConfig())} legalNoticeEnabled={Boolean(getLegalRegisteredOffice())} vinEnabled={vinLookupEnabled()}>{children}</AppFrame>
         <InstallPrompt />
         <ServiceWorkerRegistration />
         {process.env.NEXT_PUBLIC_CRANKDOC_HOSTING!=='google'&&<Analytics />}

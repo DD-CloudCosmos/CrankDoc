@@ -6,7 +6,7 @@ import { HomeGarage } from '@/components/home/HomeGarage'
 import { RecentDiagnosticJobs } from '@/components/RecentDiagnosticJobs'
 import { SafeDisclaimer } from '@/components/SafeDisclaimer'
 import { getGarageBikeData } from '@/lib/garageBikes.server'
-import { getAppAccount } from '@/lib/app-account'
+import { getAppAccount, applicationAccountsAvailable } from '@/lib/app-account'
 import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
@@ -40,11 +40,11 @@ export default async function Workspace({ searchParams }: {searchParams?: Promis
           </section>
 
           <RecentDiagnosticJobs resume />
-          <div className="flex items-center justify-between gap-3 rounded-[14px] border border-separator p-3">
+          {(account||applicationAccountsAvailable())&&<div className="flex items-center justify-between gap-3 rounded-[14px] border border-separator p-3">
             <div className="min-w-0"><p className="text-[15px] font-medium">{account ? "Return to your private workspace" : "Use an account"}</p><p className="text-[13px] text-muted-foreground">{account ? "Guest records stay on this device." : "Keep a private garage and diagnostics across devices."}</p></div>
             <Link href={account ? "/garage" : "/account"} prefetch={false} className="inline-flex min-h-11 shrink-0 items-center text-[15px] font-medium text-link">{account ? "Workshop" : "Sign in"}</Link>
-          </div>
-          <HomeGarage bikes={bikes} universalTreeCount={universalTreeCount} />
+          </div>}
+          <div id="guest-garage" className="scroll-mt-20"><HomeGarage bikes={bikes} universalTreeCount={universalTreeCount} /></div>
         </div>
 
         <div className="min-w-0 space-y-5">

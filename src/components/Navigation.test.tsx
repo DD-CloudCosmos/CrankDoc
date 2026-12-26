@@ -173,3 +173,19 @@ it('uses the private diagnostic picker when in a signed-in workspace',()=>{
   expect(within(getTabBar()).getByRole('link',{name:'Diagnose'})).toHaveAttribute('href','/garage/diagnose')
   expect(within(getTabBar()).getByRole('link',{name:'Home'})).toHaveAttribute('aria-current','page')
 })
+
+it('keeps the public mobile header honest in the guest-only release',()=>{
+ mockPathname.mockReturnValue('/')
+ render(<Navigation accountsEnabled={false} vinEnabled={false}/>)
+ expect(screen.queryByRole('link',{name:'Sign in'})).not.toBeInTheDocument()
+ expect(screen.getByRole('link',{name:'Open workspace'})).toHaveAttribute('href','/workspace')
+})
+it('guest-only mobile garage reaches local bikes; disabled account and VIN options are absent',()=>{
+ mockPathname.mockReturnValue('/workspace')
+ render(<Navigation accountsEnabled={false} vinEnabled={false}/>)
+ const tabs=getTabBar()
+ expect(within(tabs).getByRole('link',{name:'Garage'})).toHaveAttribute('href','/workspace#guest-garage')
+ fireEvent.click(screen.getByLabelText('More navigation'))
+ expect(within(tabs).queryByRole('link',{name:'Your account'})).not.toBeInTheDocument()
+ expect(within(tabs).queryByRole('link',{name:'VIN Decoder'})).not.toBeInTheDocument()
+})
