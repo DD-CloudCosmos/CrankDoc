@@ -2,6 +2,7 @@ import { Connector, IpAddressTypes, AuthTypes } from '@google-cloud/cloud-sql-co
 import { Pool } from 'pg'
 import { getNativeIdentity,getFreshNativeTokenIdentity } from './firebase-admin'
 import { getErasureRecoveryConfig } from './erasure-intake-config'
+import {getErasureCompletionConfig,verifyCompletionCode} from './erasure-completion'
 import type { VerifiedIdentity } from './session-security'
 import { inNativeTransaction } from './sql-transaction'
 
@@ -72,6 +73,23 @@ export async function withNativeErasureStatusByIdToken<T>(token:unknown,work:(db
  const identity=await getFreshNativeTokenIdentity(token)
  if(!identity)return null
  return inNativeTransaction(await pool(),'erasureStatus',identity.uid,db=>work(db,identity.uid))
+}
+
+/** Accepts only a valid server-issued completion proof; no cookie, provider
+ * lookup, UID or workspace path. Role sees one request phase only. */
+export async function readNativeErasureCompletion(code:unknown):Promise<'pending'|'complete'|null>{
+ const config=getErasureCompletionConfig()
+ if(!config)return null
+ const id=verifyCompletionCode(config,code)
+ if(!id)return null
+ return inNativeTransaction(await pool(),'erasureCompletion',id,async db=>{
+  const {rows}=await db.query<{phase:number}>('SELECT phase FROM public.account_erasure_progress WHERE request_id=$1',[id])
+  if(rows.length!==1)return null
+  const phase=rows[0].phase
+  if(phase===5)return 'complete'
+  if(Number.isInteger(phase)&&phase>=1&&phase<=4)return 'pending'
+  return null
+ })
 }
 
 export async function withCatalogue<T>(work:(db:Queryable)=>Promise<T>) {

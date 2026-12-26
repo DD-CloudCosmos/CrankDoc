@@ -48,3 +48,11 @@ describe('native SQL transaction isolation',()=>{
   expect(failed.release).toHaveBeenCalledWith(true)
  })
 })
+
+it('completion uses exact UUID parameter in read-only scope without identity lookup or lock',async()=>{
+ const {pool,query}=fixture(),id='11111111-1111-4111-8111-111111111111'
+ await expect(inNativeTransaction(pool,'erasureCompletion','arbitrary-uid',async()=>{})).rejects.toThrow('scope')
+ expect(pool.connect).not.toHaveBeenCalled()
+ await inNativeTransaction(pool,'erasureCompletion',id,async()=>{})
+ expect(query.mock.calls).toEqual([['BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY'],['SET LOCAL ROLE crankdoc_erasure_completion_read'],["SET LOCAL statement_timeout = '10s'"],["SELECT set_config('crankdoc.erasure_request_id',$1,true)",[id]],['COMMIT']])
+})

@@ -6,6 +6,14 @@ test('receipt intake has only gated owner routes; receipt-only candidate never e
  for(const url of walk(new URL('../../src/',import.meta.url))){
   if(!/\.(?:ts|tsx)$/.test(url.pathname)||/\.test\./.test(url.pathname)||/\/lib\/gcp\/(?:cloud-sql|erasure-request|erasure-receipt-client)\.ts$/.test(url.pathname))continue;
   const source=readFileSync(url,'utf8');
+  if(!/\/api\/gcp\/erasure\/(?:recovery\/)?route\.ts$/.test(url.pathname)&&!url.pathname.endsWith('/lib/gcp/erasure-completion.ts'))assert.doesNotMatch(source,/completionCodeForReceipt/,'Only authenticated durable intake or receipt recovery may issue a completion proof');
+  if(!url.pathname.endsWith('/api/gcp/erasure/completion/route.ts'))assert.doesNotMatch(source,/readNativeErasureCompletion/,'Only status endpoint may check a completion proof');
+  if(url.pathname.endsWith('/api/gcp/erasure/completion/route.ts')){
+   assert.match(source,/readNativeErasureCompletion/);
+   assert.match(source,/readBoundedBody\(request,256\)/);
+   assert.doesNotMatch(source,/cookies\(|withWorkspace|requestNativeErasure|confirmDurableReceipt|createSessionCookie|INSERT INTO|UPDATE public|DELETE FROM/,'Completion status has no session, identity, receipt or mutation path');
+  }
+
   assert.doesNotMatch(source,/native-erasure|processErasure|workerIdentity|restoreMarker|withNativeErasureRequest/,'No public deletion worker or raw intake role invocation');
   if(/\/api\/gcp\/erasure\/recovery\/route\.ts$/.test(url.pathname)){
    assert.match(source,/getErasureRecoveryConfig/);assert.match(source,/withNativeErasureStatusByIdToken/);
@@ -27,10 +35,10 @@ test('receipt intake has only gated owner routes; receipt-only candidate never e
    assert.match(infra,/max_retries\s*=\s*0/);
    assert.match(infra,/var\.production_erasure_worker_activation_verified/);
    assert.equal((infra.match(/CRANKDOC_ERASURE_WORKER_ENABLED/g)??[]).length,1);
-   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_APPROVED_REQUEST_ID|google_cloud_run_v2_job_iam_member|google_cloud_scheduler_job|google_service_account_key|allUsers|allAuthenticatedUsers|roles\/(?:owner|editor|run\.admin|storage\.admin|cloudsql\.admin)|crankdoc_erasure_(?:status|receipt_writer|request|worker|restore)/,'Worker candidate has no auto-trigger, broad grant, SQL role membership or requester flag');
+   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_APPROVED_REQUEST_ID|CRANKDOC_ERASURE_COMPLETION_ENABLED|CRANKDOC_ERASURE_COMPLETION_KEY|crankdoc_erasure_completion_read|google_cloud_run_v2_job_iam_member|google_cloud_scheduler_job|google_service_account_key|allUsers|allAuthenticatedUsers|roles\/(?:owner|editor|run\.admin|storage\.admin|cloudsql\.admin)|crankdoc_erasure_(?:status|receipt_writer|request|worker|restore)/,'Worker candidate has no auto-trigger, broad grant, SQL role membership or requester flag');
    continue;
   }
-  assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_WORKER_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|crankdoc_erasure_status|crankdoc_erasure_receipt_writer|crankdoc_erasure_request|crankdoc_erasure_worker|crankdoc_erasure_restore/,'Do not enable requester, destructive job, or runtime SQL role membership');
+  assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_WORKER_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_COMPLETION_ENABLED|CRANKDOC_ERASURE_COMPLETION_KEY|crankdoc_erasure_completion_read|crankdoc_erasure_status|crankdoc_erasure_receipt_writer|crankdoc_erasure_request|crankdoc_erasure_worker|crankdoc_erasure_restore/,'Do not enable requester, destructive job, or runtime SQL role membership');
   if(url.pathname.endsWith('/erasure-receipt.tf')||url.pathname.endsWith('/production-erasure-receipt.tf')){
    assert.match(infra,/resource "google_cloud_run_v2_service" "(?:prod_)?erasure_receipt"/);
    assert.match(infra,/invoker_iam_disabled\s*=\s*false/);

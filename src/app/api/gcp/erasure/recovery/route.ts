@@ -3,6 +3,7 @@ import {cookies} from 'next/headers'
 import {getErasureRecoveryConfig} from '@/lib/gcp/erasure-intake-config'
 import {withNativeErasureStatusByIdToken} from '@/lib/gcp/cloud-sql'
 import {confirmDurableReceipt} from '@/lib/gcp/erasure-receipt-client'
+import {completionCodeForReceipt} from '@/lib/gcp/erasure-completion'
 import {readBoundedBody} from '@/lib/gcp/request-body'
 import {CSRF_COOKIE,equalCsrf,trustedOrigin} from '@/lib/gcp/session-security'
 export const runtime='nodejs'
@@ -29,5 +30,5 @@ export async function POST(request:Request){
  })}catch{return json({ok:false,code:'unavailable'},503)}
  if(existing===null)return json({ok:false,code:'sign-in-required'},401)
  if(existing.requestId===null)return json({ok:false,code:'not-requested'},404)
- try{await confirmDurableReceipt(config,existing.requestId);return json({ok:true,status:'durably-received',requestId:existing.requestId},202)}catch{return json({ok:false,status:'pending-durable-confirmation',requestId:existing.requestId},503)}
+ try{await confirmDurableReceipt(config,existing.requestId);const completionCode=completionCodeForReceipt(config,existing.requestId);return json({ok:true,status:'durably-received',requestId:existing.requestId,...(completionCode?{completionCode}:{})},202)}catch{return json({ok:false,status:'pending-durable-confirmation',requestId:existing.requestId},503)}
 }

@@ -266,3 +266,74 @@ new domain before replacing the old icon; a same-origin manifest ID cannot
 transfer the installed origin or browser-local guest records. See
 [Chrome manifest identity](https://developer.chrome.com/docs/capabilities/pwa-manifest-id)
 and [PWA origin migration](https://developer.chrome.com/blog/seamless-pwa-origin-migration).
+
+## Completion proof after provider erasure (source-only)
+
+For the initial rollout, avoid creating a second email/contact database.
+After a freshly verified own request or an authenticated recovery receives
+its independently confirmed durable receipt, the server can issue a private
+completion code (`cd1`, opaque UUID, expiry and full HMAC-SHA256 signature).
+The code is a separate read-only bearer proof, not the opaque reference
+alone. It discloses only generic processing/verified-complete status; no
+UID, email, receipt proof, provider details, bikes or diagnostic content.
+No code record, new per-rider contact field, or plaintext secret is stored
+in the database. It cannot initiate deletion, authenticate a session, or
+recreate an account. Final status is phase 5 only; missing/invalid state
+fails closed. A verified phase 5 refers to account/active data deletion,
+not deletion of user downloads, guest data, or every backup on that date.
+
+- Verify production/staging exact target and separately reviewed rate limit
+  and role before enabling. The existing Cloud Armor rule for
+  `/api/gcp/erasure*` throttles by source IP (40/minute); before public
+  activation verify it actually applies at the sole public ingress and
+  cannot be bypassed via direct service URL. Token entropy is provided by
+  a dedicated random 32-byte server-only signing key in Secret Manager,
+  never a browser variable or a Firebase/session credential; no key is
+  generated or deployed by this source change. Separate environment keys
+  and signed project/origin prevent cross-environment replay. Keep key
+  access solely to the authorized public runtime; don't expose the key
+  to build args, Terraform output, source, logs, or operational chat.
+- Set an explicitly reviewed validity period from 30 to 120 days
+  (recommend 90 initially), consistent across the active proof window.
+  The code's expiry is signed; it isn't tied to the Google identity,
+  and completion checking can remain on independently of new intake.
+  Do not rotate or shorten the active key/validity period casually during
+  this window. For scheduled rotation, maintain verified old-key
+  validation until issued codes expire or deploy a reviewed key-version
+  design. If compromise is suspected, disable proof immediately,
+  rotate, and use the proportionate manual support workflow; don't
+  disclose status to a caller solely on a reference. This is a bearer
+  secret: users should copy it privately, never email it. UI holds code in
+  memory only, never URL, analytics, local/session storage or logs.
+- Migration 11 creates only a no-login metadata role: column SELECT of
+  request_id/phase on progress, forced RLS scoped to the verified opaque
+  request UUID. The separate operator membership script is exact production
+  web IAM login only, INHERIT FALSE / SET TRUE / ADMIN FALSE; no provider,
+  queue-wide, receipt writer, owner or arbitrary UID privileges. Verify
+  actual primary, schema, role and membership before enabling flags.
+  Status-only POST is bounded (256 bytes), exact Origin, no query-string
+  tokens, no cookie/session, no redirect, no mutations, no-store.
+  Invalid/expired/bad scope/missing state produces generic unavailable;
+  DB failure is sanitized. The code is verified before a database
+  connection is acquired, and only the single request phase is selected.
+- Initial controller procedure: authenticated receipt acknowledgment
+  with request reference and optional private completion code; user can
+  reach the status page without sign-in after the provider identity is gone.
+  This proof supplements, and is not by itself a promise of proactive
+  controller response or GDPR compliance. Provide a proportionate reliable
+  support route via the existing verified mailbox for lost/expired code
+  and exceptional requests. Use an existing verified support contact only
+  when voluntarily provided and independently verified before deletion;
+  keep any temporary contact in the restricted rights-request workflow,
+  purpose-limited and retired after verified notice. No actual contact
+  collection, mail automation or duplicate email store is activated here.
+  Review pending queue daily in the restricted Studio login, record
+  receipt/completion/deadline and notify through the available verified
+  channel as required. Escalate a lost response/reference/failed receipt
+  rather than blaming the caller or recreating a Google identity.
+- Before enabling production account registration, verify secret and
+  flag wiring, status route access with exact proof, expiry/tamper rejection,
+  no provider/session calls, no leakage to caches/logs, no public worker
+  invocation, actual exact synthetic end-to-end status after identity
+  removal, and the support/retention procedure. Do not execute real
+  deletion just to verify the production route.

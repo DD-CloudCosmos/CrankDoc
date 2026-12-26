@@ -1,4 +1,5 @@
 'use client'
+import {isCompletionCode} from './erasure-completion-code'
 // This module is used only by the native GCP account UI after the secure
 // same-origin OAuth helper route is deployed. Never initialize on guest pages.
 import { getApps, initializeApp } from 'firebase/app'
@@ -65,14 +66,14 @@ export async function nativeLogout() {
   await signOut(browserAuth())
 }
 
-export type RecoveryResult={status:'durable'|'pending';requestId:string}|{status:'not-requested'}
+export type RecoveryResult={status:'durable'|'pending';requestId:string;completionCode?:string}|{status:'not-requested'}
 async function recoverReceiptUser(user:User):Promise<RecoveryResult>{
  if(!user.emailVerified)throw Error('Secure verification unavailable')
  const idToken=await user.getIdToken(true),nonce=await csrf()
  const response=await fetch('/api/gcp/erasure/recovery',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken,csrf:nonce})})
- const data=await response.json() as {ok?:unknown;status?:unknown;requestId?:unknown;code?:unknown}
+ const data=await response.json() as {ok?:unknown;status?:unknown;requestId?:unknown;code?:unknown;completionCode?:unknown}
  const id=typeof data.requestId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(data.requestId)?data.requestId:null
- if(response.status===202&&data.ok===true&&data.status==='durably-received'&&id)return {status:'durable',requestId:id}
+ if(response.status===202&&data.ok===true&&data.status==='durably-received'&&id)return {status:'durable',requestId:id,...(isCompletionCode(data.completionCode)?{completionCode:data.completionCode}:{})}
  if(response.status===503&&data.ok===false&&data.status==='pending-durable-confirmation'&&id)return {status:'pending',requestId:id}
  if(response.status===404&&data.code==='not-requested')return {status:'not-requested'}
  throw Error('Receipt verification unavailable')
