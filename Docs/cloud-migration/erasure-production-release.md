@@ -337,3 +337,18 @@ not deletion of user downloads, guest data, or every backup on that date.
   invocation, actual exact synthetic end-to-end status after identity
   removal, and the support/retention procedure. Do not execute real
   deletion just to verify the production route.
+
+Signing-key configuration is also source-only and split into phases in
+`infra/gcp/erasure-completion.tf`: first a user-managed replicated Secret
+Manager secret definition in Belgium, then secret-level access solely to the
+existing public runtime, and only then a separately verified runtime flag
+with exact numeric existing version. Never add a Terraform secret-version
+resource or key variable. An authorized operator can generate a random
+32-byte base64url key directly into the Secret Manager import stream using
+the exact verified target project; never print it, use a command argument,
+or save it in the local checkout. Inspect version metadata and scope, not
+secret contents. The runtime references that version only (not "latest").
+The production runtime gate requires the real front-door edge policy,
+existing protected staging IAP is allowed for private QA only. Neither
+secret access nor completion verification authorizes incoming deletion
+requests, worker execution, production registration or public cutover.

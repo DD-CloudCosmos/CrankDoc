@@ -38,6 +38,20 @@ test('receipt intake has only gated owner routes; receipt-only candidate never e
    assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_APPROVED_REQUEST_ID|CRANKDOC_ERASURE_COMPLETION_ENABLED|CRANKDOC_ERASURE_COMPLETION_KEY|crankdoc_erasure_completion_read|google_cloud_run_v2_job_iam_member|google_cloud_scheduler_job|google_service_account_key|allUsers|allAuthenticatedUsers|roles\/(?:owner|editor|run\.admin|storage\.admin|cloudsql\.admin)|crankdoc_erasure_(?:status|receipt_writer|request|worker|restore)/,'Worker candidate has no auto-trigger, broad grant, SQL role membership or requester flag');
    continue;
   }
+  if(url.pathname.endsWith('/main.tf')){
+   assert.equal((infra.match(/CRANKDOC_ERASURE_COMPLETION_KEY/g)??[]).length,1)
+   assert.match(infra,/value_source\s*\{\s*secret_key_ref/)
+   assert.match(infra,/each\.key == "public" && local\.completion_runtime/)
+   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_WORKER_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_RECEIPT_SERVICE_ENABLED|CRANKDOC_ERASURE_RECEIPT_IAM_VERIFIED|crankdoc_erasure_(?:status|receipt_writer|request|worker|restore|completion_read)/,'Status-only source must never enable requester, deletion or runtime memberships');
+   continue;
+  }
+  if(url.pathname.endsWith('/erasure-completion.tf')){
+   assert.match(infra,/google_secret_manager_secret_iam_member/)
+   assert.match(infra,/roles\/secretmanager\.secretAccessor/)
+   assert.match(infra,/google_secret_manager_secret\.erasure_completion\[0\]\.secret_id/)
+   assert.doesNotMatch(infra,/google_secret_manager_secret_version|secret_data|google_project_iam_member|google_service_account_key|allUsers|allAuthenticatedUsers/,'Never put key material in Terraform or grant project-wide secret access');
+   continue;
+  }
   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_WORKER_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_COMPLETION_ENABLED|CRANKDOC_ERASURE_COMPLETION_KEY|crankdoc_erasure_completion_read|crankdoc_erasure_status|crankdoc_erasure_receipt_writer|crankdoc_erasure_request|crankdoc_erasure_worker|crankdoc_erasure_restore/,'Do not enable requester, destructive job, or runtime SQL role membership');
   if(url.pathname.endsWith('/erasure-receipt.tf')||url.pathname.endsWith('/production-erasure-receipt.tf')){
    assert.match(infra,/resource "google_cloud_run_v2_service" "(?:prod_)?erasure_receipt"/);

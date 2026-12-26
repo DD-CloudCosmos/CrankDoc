@@ -380,12 +380,42 @@ resource "google_cloud_run_v2_service" "app" {
           value = var.legal_registered_office
         }
       }
+      # Independent status-only completion route; no erasure request or
+      # registration activation, no plaintext secret in any Terraform input.
+      dynamic "env" {
+        for_each = each.key == "public" && local.completion_runtime ? {
+          CRANKDOC_GCP_PROJECT_NUMBER                     = local.completion_prod ? "595097064602" : "422326180444"
+          CRANKDOC_ERASURE_PRODUCTION_RELEASE_APPROVED    = local.completion_prod ? "true" : "false"
+          CRANKDOC_ERASURE_COMPLETION_ENABLED             = "true"
+          CRANKDOC_ERASURE_COMPLETION_VERIFIED            = "true"
+          CRANKDOC_ERASURE_COMPLETION_RATE_LIMIT_VERIFIED = "true"
+          CRANKDOC_ERASURE_COMPLETION_TTL_DAYS            = tostring(var.erasure_completion_ttl_days)
+          CRANKDOC_ERASURE_SUPPORT_EMAIL                  = var.erasure_completion_support_email
+        } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = each.key == "public" && local.completion_runtime ? [1] : []
+        content {
+          name = "CRANKDOC_ERASURE_COMPLETION_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.erasure_completion[0].secret_id
+              version = var.erasure_completion_secret_version
+            }
+          }
+        }
+      }
       env {
         name  = each.key == "public" ? "CRANKDOC_REFERENCE_BUCKET" : "CRANKDOC_PRIVATE_MANUAL_BUCKET"
         value = each.key == "public" ? google_storage_bucket.objects["reference"].name : google_storage_bucket.objects["private-manuals"].name
       }
     }
   }
+  depends_on = [google_secret_manager_secret_iam_member.erasure_completion_web]
   lifecycle {
     precondition {
       condition     = can(regex("@sha256:[a-f0-9]{64}$", var.app_image)) && length(var.approved_qa_or_admin_members) > 0
