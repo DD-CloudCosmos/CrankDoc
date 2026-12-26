@@ -16,3 +16,10 @@ describe('exact staged receipt audience and client',()=>{
  it('does not trust non-200, wrong receipt, extra fields, oversized or non-JSON responses',async()=>{for(const r of [reply({requestId:id,durable:true},202),reply({requestId:'another',durable:true}),reply({requestId:id,durable:'true'}),reply({requestId:id,durable:true,extra:'private'}),reply({requestId:id,durable:true,extra:'x'.repeat(2048)}),new Response('OK')]){fetchMock.mockResolvedValueOnce(r);await expect(confirmDurableReceipt(config,id)).rejects.toThrow()}})
  it('rejects invalid ID or arbitrary URL before acquiring credentials',async()=>{await expect(confirmDurableReceipt(config,'forged')).rejects.toThrow();await expect(confirmDurableReceipt({...config,receiptOrigin:'https://other.example.test'},id)).rejects.toThrow();expect(getIdTokenClient).not.toHaveBeenCalled()})
 })
+
+it('production owner intake is closed except exact canonical host/project/contact and explicit privacy release gate',()=>{
+ const projectId='crankdoc-production-20261224',number='595097064602',origin='https://crankdoc.com',receiptOrigin=`https://crankdoc-erasure-receipt-${number}.europe-west1.run.app`
+ const candidate={...env,NEXT_PUBLIC_CRANKDOC_ENVIRONMENT:'production',CRANKDOC_GCP_PROJECT_ID:projectId,NEXT_PUBLIC_FIREBASE_PROJECT_ID:projectId,CRANKDOC_GCP_SITE_URL:origin,NEXT_PUBLIC_SITE_URL:origin,CRANKDOC_GCP_PROJECT_NUMBER:number,CRANKDOC_ERASURE_RECEIPT_SERVICE_URL:receiptOrigin,CRANKDOC_ERASURE_SUPPORT_EMAIL:'support@crankdoc.com',CRANKDOC_ERASURE_PRODUCTION_RELEASE_APPROVED:'true'}
+ expect(getErasureIntakeConfig(candidate)).toEqual({projectId,origin,receiptOrigin,supportEmail:'support@crankdoc.com'})
+ for(const override of [{CRANKDOC_ERASURE_PRODUCTION_RELEASE_APPROVED:'false'},{CRANKDOC_GCP_PROJECT_NUMBER:'422326180444'},{CRANKDOC_GCP_SITE_URL:'https://other.example.test',NEXT_PUBLIC_SITE_URL:'https://other.example.test'},{CRANKDOC_ERASURE_SUPPORT_EMAIL:'privacy@example.test'},{CRANKDOC_ERASURE_RECEIPT_IAM_VERIFIED:'false'}])expect(getErasureIntakeConfig({...candidate,...override})).toBeNull()
+})

@@ -39,3 +39,12 @@ describe('GCS receipt adapter with synthetic bucket',()=>{
   await expect(store.create(`requests/${request.requestId}.json`,canonicalReceipt(project,request))).rejects.toThrow()
  })
 })
+
+it('production canonical receipts are project-separated from staging receipts',()=>{
+ const prod='crankdoc-production-20261224',path=`requests/${request.requestId}.json`
+ const bytes=canonicalReceipt(prod,request)
+ expect(parseReceipt(prod,path,bytes)).toEqual(request)
+ expect(()=>parseReceipt(project,path,bytes)).toThrow()
+ expect(()=>parseReceipt(prod,path,canonicalReceipt(project,request))).toThrow()
+ expect(()=>canonicalReceipt('crankdoc-production-other',request)).toThrow()
+})

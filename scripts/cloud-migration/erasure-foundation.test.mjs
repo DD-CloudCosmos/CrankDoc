@@ -16,12 +16,18 @@ test('receipt intake has only gated owner routes; receipt-only candidate never e
   if(!url.pathname.endsWith('.tf'))continue;
   const infra=readFileSync(url,'utf8');
   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_WORKER_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|crankdoc_erasure_status|crankdoc_erasure_receipt_writer|crankdoc_erasure_request|crankdoc_erasure_worker|crankdoc_erasure_restore/,'Do not enable requester, destructive job, or runtime SQL role membership');
-  if(url.pathname.endsWith('/erasure-receipt.tf')){
-   assert.match(infra,/resource "google_cloud_run_v2_service" "erasure_receipt"/);
+  if(url.pathname.endsWith('/erasure-receipt.tf')||url.pathname.endsWith('/production-erasure-receipt.tf')){
+   assert.match(infra,/resource "google_cloud_run_v2_service" "(?:prod_)?erasure_receipt"/);
    assert.match(infra,/invoker_iam_disabled\s*=\s*false/);
    assert.doesNotMatch(infra,/google_cloud_run_v2_job|firebaseauth\.|google_service_account_key|allUsers|allAuthenticatedUsers|roles\/(?:owner|editor|run\.admin|storage\.admin|cloudsql\.admin)|invoker_iam_disabled\s*=\s*true/,'Receipt-only candidate must never add destructive, anonymous or broad permissions');
    assert.equal((infra.match(/CRANKDOC_ERASURE_RECEIPT_SERVICE_ENABLED/g)??[]).length,1);
    assert.equal((infra.match(/CRANKDOC_ERASURE_RECEIPT_IAM_VERIFIED/g)??[]).length,1);
+   if(url.pathname.endsWith('/production-erasure-receipt.tf')){
+    assert.match(infra,/var\.production_erasure_receipt_release_approved/)
+    assert.match(infra,/595097064602/)
+    assert.match(infra,/104396924259521537767/)
+    assert.equal((infra.match(/CRANKDOC_ERASURE_PRODUCTION_RELEASE_APPROVED/g)??[]).length,1)
+   }
   }else assert.doesNotMatch(infra,/CRANKDOC_ERASURE_RECEIPT_SERVICE_ENABLED|CRANKDOC_ERASURE_RECEIPT_IAM_VERIFIED/,'Only independent gated receipt service may configure its own runtime flags');
  }
  const infra=readFileSync(new URL('../../infra/gcp/main.tf',import.meta.url),'utf8');

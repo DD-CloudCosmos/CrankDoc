@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {Storage} from '@google-cloud/storage'
 import {GcsLedgerStore,parseReceipt} from './ledger'
-import {type ErasureRequest,type ReceiptProof,validateRequest,validateProof} from './workflow'
+import {type ErasureRequest,type ReceiptProof,validateRequest,validateProof,stagingErasureProject,approvedErasureEnvironment} from './workflow'
 const maxReceipts=10000
 /** Freeze intake/worker and traffic BEFORE listing; validate the entire bounded
  * set before any marker writes. No deletion, provider mutation or reopening. */
@@ -18,7 +18,7 @@ export async function replaySuppression(receipts:AsyncIterable<ErasureRequest>,s
 export type RestoreEvidence={request:ErasureRequest;proof:ReceiptProof}
 export type RestoreManifest={count:number;sha256:string}
 export async function* readRestoreEvidence(project:string,bucketName:string):AsyncGenerator<RestoreEvidence>{
- if(!/^crankdoc-staging-[a-z0-9-]{1,14}$/.test(project)||bucketName!==project+'-erasure-ledger')throw Error('Wrong restore ledger')
+ if((!stagingErasureProject(project)&&!approvedErasureEnvironment(project,process.env))||bucketName!==project+'-erasure-ledger')throw Error('Wrong restore ledger')
  const bucket=new Storage({projectId:project}).bucket(bucketName),store=new GcsLedgerStore(bucket)
  for await(const file of bucket.getFilesStream({prefix:'requests/'})){
   const generation=String(file.metadata.generation??'')

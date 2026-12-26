@@ -131,3 +131,36 @@ it('cleanup migration refuses the primary guard and an unexpected owner cascade 
   expect((await db.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname='crankdoc_erasure_restore_cleanup'")).rows).toEqual([{n:0}])
  }finally{await db.close()}
 })
+
+it('production SQL grants remain closed unless the distinct release session guard is explicitly set',async()=>{
+ const db=new PGlite()
+ try{
+  await db.exec(`CREATE ROLE crankdoc_workspace NOLOGIN NOBYPASSRLS;
+   CREATE TABLE public.app_users(id uuid primary key default gen_random_uuid(),identity_uid text unique not null);
+   ALTER TABLE public.app_users ENABLE ROW LEVEL SECURITY; ALTER TABLE public.app_users FORCE ROW LEVEL SECURITY;
+   GRANT SELECT,INSERT(identity_uid) ON public.app_users TO crankdoc_workspace;
+   CREATE POLICY identity_own_read ON public.app_users FOR SELECT TO crankdoc_workspace USING(identity_uid=nullif(current_setting('crankdoc.identity_uid',true),''));
+   CREATE POLICY identity_own_create ON public.app_users FOR INSERT TO crankdoc_workspace WITH CHECK(identity_uid=nullif(current_setting('crankdoc.identity_uid',true),''));
+   CREATE TABLE public.garage_bikes(id uuid primary key,owner_id uuid references public.app_users(id) ON DELETE CASCADE);
+   CREATE TABLE public.synced_diagnostic_jobs(id uuid primary key,owner_id uuid references public.app_users(id) ON DELETE CASCADE);
+   ALTER TABLE public.garage_bikes ENABLE ROW LEVEL SECURITY; ALTER TABLE public.garage_bikes FORCE ROW LEVEL SECURITY;
+   ALTER TABLE public.synced_diagnostic_jobs ENABLE ROW LEVEL SECURITY; ALTER TABLE public.synced_diagnostic_jobs FORCE ROW LEVEL SECURITY; SET crankdoc.migration_target='gcp-production-approved';`)
+  const migration=(name:string)=>readFileSync(new URL('../cloud-migration/sql/'+name,import.meta.url),'utf8').replace("current_database()<>'crankdoc'","current_database()<>'postgres'")
+  await db.exec(migration('06-native-erasure-foundation.sql'))
+  await expect(db.exec(migration('production/07-native-erasure-worker.sql'))).rejects.toThrow()
+  await db.exec("ROLLBACK; SET crankdoc.migration_target='gcp-production-erasure-approved'")
+  await expect(db.exec(migration('production/07-native-erasure-worker.sql'))).rejects.toThrow()
+  await db.exec("ROLLBACK; SET crankdoc.production_erasure_release='yes'")
+  await db.exec(migration('production/07-native-erasure-worker.sql'))
+  await db.exec("SET crankdoc.production_erasure_release='no'")
+  await expect(db.exec(migration('production/08-native-erasure-receipt-intake.sql'))).rejects.toThrow()
+  await db.exec("ROLLBACK; SET crankdoc.production_erasure_release='yes'")
+  await db.exec(migration('production/08-native-erasure-receipt-intake.sql'))
+  await expect(db.exec(migration('production/09-native-restore-cleanup.sql'))).rejects.toThrow()
+  await db.exec("ROLLBACK; SET crankdoc.migration_target='gcp-production-restore-cleanup-approved'; SET crankdoc.production_erasure_release='no'")
+  await expect(db.exec(migration('production/09-native-restore-cleanup.sql'))).rejects.toThrow()
+  await db.exec("ROLLBACK; SET crankdoc.production_erasure_release='yes'")
+  await db.exec(migration('production/09-native-restore-cleanup.sql'))
+  expect((await db.query("SELECT pg_has_role('crankdoc_workspace','crankdoc_erasure_restore_cleanup','MEMBER') AS granted")).rows).toEqual([{granted:false}])
+ }finally{await db.close()}
+})

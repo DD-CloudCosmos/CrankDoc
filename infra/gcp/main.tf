@@ -306,6 +306,10 @@ resource "google_identity_platform_config" "identity" {
   depends_on = [google_project_service.required]
   lifecycle {
     prevent_destroy = true
+    precondition {
+      condition     = var.environment != "production" || !var.native_registration_enabled
+      error_message = "Production signup remains closed until the receipt, erasure, support and recovery activation workflow is reviewed and implemented."
+    }
   }
 }
 resource "google_cloud_run_v2_service" "app" {

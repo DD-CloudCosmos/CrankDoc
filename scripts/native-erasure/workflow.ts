@@ -1,5 +1,16 @@
 /** Private worker state machine. Adapters are scoped to one queued request by
  * the operator-only DB session; no UID is accepted from a command or caller. */
+// Canonical production context is deliberately exact, unlike disposable
+// staging fixtures. No production service receives this flag by default.
+export const productionErasureProject='crankdoc-production-20261224'
+export const productionErasureProjectNumber='595097064602'
+export const productionErasureCallerSubject='104396924259521537767'
+export const stagingErasureProject=(project:string)=>/^crankdoc-staging-[a-z0-9-]{1,14}$/.test(project)
+export const knownErasureProject=(project:string)=>stagingErasureProject(project)||project===productionErasureProject
+export function approvedErasureEnvironment(project:string,env:Record<string,string|undefined>){
+ return (env.CRANKDOC_ERASURE_ENVIRONMENT==='staging'&&stagingErasureProject(project))
+  ||(env.CRANKDOC_ERASURE_ENVIRONMENT==='production-approved'&&project===productionErasureProject&&env.CRANKDOC_GCP_PROJECT_ID===project&&env.CRANKDOC_GCP_PROJECT_NUMBER===productionErasureProjectNumber&&env.CRANKDOC_ERASURE_PRODUCTION_RELEASE_APPROVED==='true')
+}
 export type ErasureRequest={requestId:string;uid:string;requestedAt:string}
 export type ReceiptProof={generation:string;sha256:string}
 export type BlockedIdentity={status:'absent'}|{status:'disabled';createdAt:string}

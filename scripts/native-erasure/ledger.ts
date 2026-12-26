@@ -1,13 +1,13 @@
 import {createHash} from 'node:crypto'
 import {Storage} from '@google-cloud/storage'
-import {type ErasureRequest,type ReceiptProof,type Ledger,validateRequest,validateProof,validRequestId} from './workflow'
+import {type ErasureRequest,type ReceiptProof,type Ledger,validateRequest,validateProof,validRequestId,knownErasureProject,stagingErasureProject,approvedErasureEnvironment} from './workflow'
 const maxBytes=4096
 const pathFor=(requestId:string)=>`requests/${requestId}.json`
 const hash=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex')
 export type LedgerObjectStore={create(path:string,bytes:Buffer):Promise<boolean>;read(path:string,expectedGeneration?:string):Promise<{bytes:Buffer;generation:string}>}
 export function canonicalReceipt(project:string,request:ErasureRequest){
  validateRequest(request)
- if(!/^crankdoc-staging-[a-z0-9-]{1,14}$/.test(project))throw Error('Unapproved erasure ledger project')
+ if(!knownErasureProject(project))throw Error('Unapproved erasure ledger project')
  const bytes=Buffer.from(JSON.stringify({version:1,project,requestId:request.requestId,uid:request.uid,requestedAt:request.requestedAt}),'utf8')
  if(bytes.length>maxBytes)throw Error('Invalid receipt size')
  return bytes
@@ -52,14 +52,14 @@ export class GcsLedgerStore implements LedgerObjectStore{
  }
 }
 export function receiptWriterLedger(project:string,bucketName:string):Ledger{
- if(bucketName!==project+'-erasure-ledger')throw Error('Wrong ledger bucket')
+ if(bucketName!==project+'-erasure-ledger'||(!stagingErasureProject(project)&&!approvedErasureEnvironment(project,process.env)))throw Error('Wrong ledger bucket')
  const store=new GcsLedgerStore(new Storage({projectId:project}).bucket(bucketName))
  return {ensure:request=>ensureReceipt(store,project,request),verify:(request,proof)=>verifyReceipt(store,project,request,proof)}
 }
 
 /** Deletion worker reads existing durable evidence only; no create capability. */
 export function workerLedger(project:string,bucketName:string):Pick<Ledger,'verify'>{
- if(bucketName!==project+'-erasure-ledger')throw Error('Wrong ledger bucket')
+ if(bucketName!==project+'-erasure-ledger'||(!stagingErasureProject(project)&&!approvedErasureEnvironment(project,process.env)))throw Error('Wrong ledger bucket')
  const store=new GcsLedgerStore(new Storage({projectId:project}).bucket(bucketName))
  return {verify:(request,proof)=>verifyReceipt(store,project,request,proof)}
 }
