@@ -3,6 +3,12 @@ import {useState} from 'react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {isCompletionCode} from '@/lib/gcp/erasure-completion-code'
+// Staging is protected by Google-managed IAP, which needs its own browser
+// transport cookie. The status API never reads CrankDoc account cookies.
+// The production and all other hosts continue to omit credentials entirely.
+export function completionFetchCredentials(environment:string|undefined,origin:string):RequestCredentials{
+ return environment==='staging'&&origin==='https://crankdoc-web-422326180444.europe-west1.run.app'?'same-origin':'omit'
+}
 export function CompletionForm({supportEmail}:{supportEmail:string}){
  const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
  async function check(){
@@ -10,7 +16,7 @@ export function CompletionForm({supportEmail}:{supportEmail:string}){
   if(!isCompletionCode(code.trim())){setMessage('Enter the private completion code you saved, not the request reference.');return}
   setBusy(true)
   try{
-   const response=await fetch('/api/gcp/erasure/completion',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code.trim()})})
+   const response=await fetch('/api/gcp/erasure/completion',{method:'POST',credentials:completionFetchCredentials(process.env.NEXT_PUBLIC_CRANKDOC_ENVIRONMENT,window.location.origin),cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code.trim()})})
    const data=await response.json() as {ok?:unknown;status?:unknown}
    if(response.ok&&data.ok===true&&data.status==='complete'){setCode('');setMessage('Your account deletion has been verified as complete. Downloaded files and guest records on your device are not removed automatically.')}
    else if(response.ok&&data.ok===true&&data.status==='pending'){setCode('');setMessage('Your deletion request is still being processed. It has not been verified complete.')}

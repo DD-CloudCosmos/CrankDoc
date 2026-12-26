@@ -1,10 +1,18 @@
 import {render,screen,fireEvent,waitFor} from '@testing-library/react'
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
-import {CompletionForm} from './CompletionForm'
+import {CompletionForm,completionFetchCredentials} from './CompletionForm'
 const fetchMock=vi.fn(),code='cd1.11111111-1111-4111-8111-111111111111.1798300000.'+'A'.repeat(43)
 beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('fetch',fetchMock)})
 afterEach(()=>vi.unstubAllGlobals())
 describe('status only without account session',()=>{
+ it('allows the exact private staging IAP transport only; all other origins and production omit credentials',()=>{
+  const stage='https://crankdoc-web-422326180444.europe-west1.run.app'
+  expect(completionFetchCredentials('staging',stage)).toBe('same-origin')
+  expect(completionFetchCredentials('production',stage)).toBe('omit')
+  expect(completionFetchCredentials('staging','https://crankdoc.com')).toBe('omit')
+  expect(completionFetchCredentials('production','https://crankdoc.com')).toBe('omit')
+  expect(completionFetchCredentials(undefined,stage)).toBe('omit')
+ })
  it('rejects an opaque UUID alone; accepts private code in POST only without credentials or URL',async()=>{
   render(<CompletionForm supportEmail="support@example.test"/>)
   const input=screen.getByLabelText('Private completion code'),submit=screen.getByRole('button',{name:'Check completion'})
