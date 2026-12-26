@@ -21,6 +21,11 @@ PATHS = {
         "scripts/native-erasure/workflow.ts", "scripts/native-erasure/image-smoke.mjs", "scripts/native-erasure/receipt-config.ts",
         "scripts/native-erasure/receipt-caller.ts", "scripts/native-erasure/receipt-intake.ts", "scripts/native-erasure/receipt-service-cli.ts",
         "src/lib/gcp/request-body.ts"],
+    "erasure-worker": ["Dockerfile.erasure-worker", "Dockerfile.erasure-worker.dockerignore",
+        "scripts/native-erasure/runtime/package.json", "scripts/native-erasure/runtime/package-lock.json",
+        "scripts/native-erasure/config.ts", "scripts/native-erasure/database.ts", "scripts/native-erasure/ledger.ts",
+        "scripts/native-erasure/workflow.ts", "scripts/native-erasure/image-smoke.mjs",
+        "scripts/native-erasure/cli.ts", "scripts/native-erasure/identity.ts"],
 }
 public_keys = ("SITE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_APP_ID")
 parser = argparse.ArgumentParser(description=__doc__)
@@ -31,6 +36,7 @@ parser.add_argument("--kind", choices=PATHS, required=True)
 parser.add_argument("--public-config", type=Path, help="JSON with only the four public browser settings")
 parser.add_argument("--production-project-approved", help="Exact reviewed production project ID; no deployment permitted")
 parser.add_argument("--approve-receipt-build", choices=["staging-only","production-private"], help="Separate owner-approved exact receipt image build; no deployment")
+parser.add_argument("--approve-worker-build", choices=["production-private"], help="Explicit exact private production worker image build, never invocation")
 parser.add_argument("--approved-production-origin", help="Exact separately reviewed HTTPS production site origin")
 args = parser.parse_args()
 stage = bool(re.fullmatch(r"crankdoc-staging-[a-z0-9-]{1,14}", args.project))
@@ -44,6 +50,10 @@ if args.kind == "erasure-receipt":
         parser.error("Receipt image requires separate approval for exact private staging or production build")
 if args.kind != "erasure-receipt" and args.approve_receipt_build:
     parser.error("Receipt build approval cannot be reused for another workload")
+if args.kind == "erasure-worker" and not (production and args.project == "crankdoc-production-20261224" and args.approve_worker_build == "production-private"):
+    parser.error("Worker image requires separate approval for exact private production build")
+if args.kind != "erasure-worker" and args.approve_worker_build:
+    parser.error("Worker build approval cannot be reused for another workload")
 if stage and (args.production_project_approved or args.approved_production_origin):
     parser.error("Production approvals cannot be applied to staging")
 if production and args.kind == "crankdoc" and (not args.approved_production_origin or not re.fullmatch(r"https://(?:[a-z0-9-]+\.)?crankdoc\.(?:com|app)", args.approved_production_origin)):
@@ -61,13 +71,13 @@ if not re.fullmatch(r"[a-f0-9]{40}", tree):
 source = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", tree, "--", *PATHS[kind]], text=True).splitlines()
 if not source or any(re.search(r"(^|/)(\.env[^/]*|[^/]*\.pem|[^/]*\.key|[^/]*\.tfstate[^/]*|[^/]*credentials[^/]*\.json|[^/]*service-account[^/]*\.json)$", x, re.I) for x in source):
     parser.error("Unexpected private or credential-like file in build scope")
-if kind == "erasure-receipt" and set(source) != set(PATHS[kind]):
-    parser.error("Receipt context must contain exactly the allowlisted files")
+if kind in ("erasure-receipt", "erasure-worker") and set(source) != set(PATHS[kind]):
+    parser.error("Private erasure context must contain exactly the allowlisted files")
 suffix = "stage" if stage else "prod"
 tag = f"europe-west1-docker.pkg.dev/{project}/crankdoc/{kind}:{tree[:12]}-{suffix}"
 dockerfile = "Dockerfile.gcp" if kind == "crankdoc" else f"Dockerfile.{kind}"
 docker_args = ["build", "-f", dockerfile, "-t", tag]
-if kind == "erasure-receipt":
+if kind in ("erasure-receipt", "erasure-worker"):
     docker_args += ["--platform", "linux/amd64"]
 if kind == "crankdoc":
     if args.public_config is None:
@@ -99,12 +109,14 @@ with tempfile.TemporaryDirectory(prefix="crankdoc-native-build-") as tmp:
     generation = subprocess.check_output([*gcloud, "storage", "objects", "describe", object_url, "--format=value(generation)"], text=True).strip()
     if not generation.isdigit():
         parser.error("Cannot pin the source generation")
-    steps = [{"name": "gcr.io/cloud-builders/docker", "args": docker_args, **({"env": ["DOCKER_BUILDKIT=1"]} if kind == "erasure-receipt" else {})}]
+    steps = [{"name": "gcr.io/cloud-builders/docker", "args": docker_args, **({"env": ["DOCKER_BUILDKIT=1"]} if kind in ("erasure-receipt", "erasure-worker") else {})}]
     if kind == "erasure-receipt":
         # The bundled frontend rejects Dockerfile RUN --network=none. Execute
         # the identical final image with Docker networking disabled instead;
         # Cloud Build publishes images only after all steps succeed.
         steps.append({"name": "gcr.io/cloud-builders/docker", "args": ["run", "--rm", "--network=none", "--entrypoint", "/usr/local/bin/node", tag, "scripts/native-erasure/image-smoke.mjs", "receipt"]})
+    if kind == "erasure-worker":
+        steps.append({"name": "gcr.io/cloud-builders/docker", "args": ["run", "--rm", "--network=none", "--entrypoint", "/usr/local/bin/node", tag, "scripts/native-erasure/image-smoke.mjs", "worker"]})
     body = {"source":{"storageSource":{"bucket":project+"-build-input","object":object_name,"generation":generation}},
             "steps": steps, "images": [tag],
             "serviceAccount":f"projects/{project}/serviceAccounts/crankdoc-build@{project}.iam.gserviceaccount.com",

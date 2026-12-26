@@ -15,6 +15,21 @@ test('receipt intake has only gated owner routes; receipt-only candidate never e
  for(const url of walk(new URL('../../infra/gcp/',import.meta.url))){
   if(!url.pathname.endsWith('.tf'))continue;
   const infra=readFileSync(url,'utf8');
+  if(url.pathname.endsWith('/production-erasure-queue.tf')){
+   assert.match(infra,/resource "google_sql_user" "prod_erasure_queue_operator"/);
+   assert.match(infra,/contains\(var\.approved_qa_or_admin_members/);
+   assert.doesNotMatch(infra,/google_project_iam_member|google_cloud_run_v2|google_service_account_key|google_cloud_scheduler_job|CRANKDOC_ERASURE_|crankdoc_erasure_|allUsers|allAuthenticatedUsers/,'Queue preparation may create only the separately reviewed IAM SQL login');
+   continue;
+  }
+  if(url.pathname.endsWith('/production-erasure-worker.tf')){
+   assert.match(infra,/resource "google_cloud_run_v2_job" "prod_erasure_worker"/);
+   assert.match(infra,/args\s*=\s*\[\]/);
+   assert.match(infra,/max_retries\s*=\s*0/);
+   assert.match(infra,/var\.production_erasure_worker_activation_verified/);
+   assert.equal((infra.match(/CRANKDOC_ERASURE_WORKER_ENABLED/g)??[]).length,1);
+   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|CRANKDOC_ERASURE_APPROVED_REQUEST_ID|google_cloud_run_v2_job_iam_member|google_cloud_scheduler_job|google_service_account_key|allUsers|allAuthenticatedUsers|roles\/(?:owner|editor|run\.admin|storage\.admin|cloudsql\.admin)|crankdoc_erasure_(?:status|receipt_writer|request|worker|restore)/,'Worker candidate has no auto-trigger, broad grant, SQL role membership or requester flag');
+   continue;
+  }
   assert.doesNotMatch(infra,/CRANKDOC_GCP_ERASURE_REQUESTS_ENABLED|CRANKDOC_ERASURE_WORKER_ENABLED|CRANKDOC_ERASURE_RESTORE_ENABLED|CRANKDOC_ERASURE_INTAKE_VERIFIED|CRANKDOC_ERASURE_RECOVERY_ENABLED|crankdoc_erasure_status|crankdoc_erasure_receipt_writer|crankdoc_erasure_request|crankdoc_erasure_worker|crankdoc_erasure_restore/,'Do not enable requester, destructive job, or runtime SQL role membership');
   if(url.pathname.endsWith('/erasure-receipt.tf')||url.pathname.endsWith('/production-erasure-receipt.tf')){
    assert.match(infra,/resource "google_cloud_run_v2_service" "(?:prod_)?erasure_receipt"/);

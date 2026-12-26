@@ -20,12 +20,12 @@ describe('reviewed private erasure container boundaries',()=>{
    const runtime=docker.split(' AS runtime\n')[1]??''
    expect(runtime).toContain('USER 65532:65532')
    expect(runtime).toContain('COPY --from=deps /usr/local/bin/node /usr/local/bin/node')
-   if(mode.name==='receipt'){
+   if(mode.name==='receipt'||mode.name==='worker'){
     // Cloud Build's bundled Dockerfile frontend rejects RUN --network=none.
     // The final image must instead pass a mandatory isolated docker run before push.
     expect(runtime).not.toContain('RUN --network=none')
     const build=read('scripts/cloud-migration/submit-native-stage-build.py')
-    expect(build).toContain('"run", "--rm", "--network=none", "--entrypoint", "/usr/local/bin/node", tag, "scripts/native-erasure/image-smoke.mjs", "receipt"')
+    expect(build).toContain(`"run", "--rm", "--network=none", "--entrypoint", "/usr/local/bin/node", tag, "scripts/native-erasure/image-smoke.mjs", "${mode.name}"`)
     expect(build).toContain('"steps": steps, "images": [tag]')
    }else expect(runtime).toContain(`RUN --network=none ["/usr/local/bin/node", "scripts/native-erasure/image-smoke.mjs", "${mode.name}"]`)
    expect(runtime).toContain(`ENTRYPOINT ["/usr/local/bin/node", "--import", "tsx", "scripts/native-erasure/${mode.entry}"]`)

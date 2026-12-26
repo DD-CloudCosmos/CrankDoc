@@ -116,3 +116,129 @@ certification is implied ([GDPR text](https://eur-lex.europa.eu/eli/reg/2016/679
    browser back/refresh and error handling. Track metrics without collecting
    unrelated rider information. Roll back by restoring previous version
    and DNS, not by deleting the native database or deploying stale schema.
+
+## Private worker and operator queue candidate (26 December)
+
+The independent receipt service is deployed privately; the production worker
+and queue in this change are **source-only**. The production primary already
+has 06–08 and the independent receipt writer's dedicated membership. Do not
+repeat those migrations. Never apply 09 to the primary: it is reserved for an
+isolated restored clone. Migration 10 adds only a no-login metadata reader
+after exact primary verification; it is not an intake or worker migration.
+
+### Activation checklist
+
+1. Reconcile production inventory from the actual project and current
+   Terraform state; preserve the private receipt service and ledger.
+   Worker source `production-erasure-worker.tf` is default-off. First
+   review an identity and three unbound custom role definitions; no grant
+   or login in that phase. Review actual inherited IAM before binding:
+   the ledger gets receipt-prefix read only, SQL connector/login is
+   conditional on the exact production primary. Firebase Admin
+   `firebaseauth.users.get/update/delete` is project-wide (IAM cannot
+   enforce the queued UID). Do not grant the role to the web, admin,
+   receipt, support, or any general job identity. A dedicated service
+   account, immutable code, exact queued request approval, no credentials
+   file, no publicly callable job, and audited named operator are required.
+   No IAM key, scheduler, or new operator/override grant is provisioned.
+2. Build only the exact reviewed tree via the worker-specific build gate
+   against the exact production project; the final Linux/amd64 image must
+   pass the mandatory network-disabled container smoke before publication.
+   Scan the exact immutable digest. No image tag or receipt/restore image
+   may be deployed as worker. Never use QA fixture IDs in production.
+3. Separately apply the guarded operator SQL membership script
+   (`production/operator/grant-erasure-worker.sql`) only after checking
+   actual instance, database, IAM login and role state. It grants the
+   existing NOLOGIN database role with INHERIT FALSE, SET TRUE, ADMIN FALSE;
+   no login can directly read the owner tables. The worker's forced RLS
+   limits access to the exact queued request and phase; no direct bike/job
+   grants, no receipt evidence mutation. Independently validate the
+   effective privileges and preserve attached receipt read-only scope.
+4. Only after these checks may the job be provisioned. One task, zero
+   automatic retries, no persisted request ID and no default arguments.
+   Default execution fails closed before database/provider access.
+   Job readiness does not mean deletion intake is on. Confirm the
+   exact service identity, job revision/digest, actual operator and
+   project/organization inherited job permissions before any operation.
+   Do not grant service-account impersonation merely to test it.
+5. The operator queue, migration 10, is a separate no-login role with
+   column-only SELECT access to opaque request UUID, request timestamp,
+   phase and updated timestamp. It cannot see raw UID, receipt proof,
+   provider state or user workspace. No memberships or readout transport
+   are deployed by this change. For the initial low-volume workflow, use
+   [Cloud SQL Studio with IAM database authentication](https://docs.cloud.google.com/sql/docs/postgres/manage-data-using-studio)
+   rather than creating a second network-facing service or opening a public
+   database address. The existing named project operator needs the documented
+   Studio permissions already available to them, including query execution
+   and IAM login; the source-only queue Terraform option creates only the
+   separately reviewed named IAM SQL login, never extra project permissions.
+   Verify the exact account and actual primary first, then use the guarded
+   `production/operator/grant-erasure-queue-reader.sql` with that exact
+   verified login setting to grant only the queue reader role (INHERIT FALSE,
+   SET TRUE, ADMIN FALSE). No prior workspace, general reader or provider
+   permissions are allowed on that login. Studio uses fresh sessions per
+   query execution; run the whole bounded transaction together. The provider
+   documents possible intermediate routing of SQL and results, so handle
+   opaque request references as pseudonymous personal data and review that
+   path before opening signup. Live Studio readout remains to be verified
+   without widening IAM or public network access. Do not expose a list API
+   to riders, public workload, shared dashboards, support logs or ordinary
+   application logs. Run this read-only query in the verified database:
+
+   ```sql
+   BEGIN READ ONLY;
+   SET LOCAL ROLE crankdoc_erasure_queue_read;
+   SET LOCAL statement_timeout = '5s';
+   SELECT q.request_id, q.requested_at, COALESCE(p.phase,0) AS phase,
+          p.updated_at
+   FROM public.account_erasure_requests q
+   LEFT JOIN public.account_erasure_progress p USING (request_id)
+   WHERE COALESCE(p.phase,0) < 5
+   ORDER BY q.requested_at, q.request_id
+   LIMIT 100;
+   ROLLBACK;
+   ```
+
+   Review oldest requests first. If more exist, use bounded pagination,
+   not an unbounded export. Keep the opaque reference in the restricted
+   rights-request record; do not attach raw identity or garage information.
+   Missing phase means not yet durably receipted. Phase 1 means receipt
+   confirmed; phases 2–4 mean processing, and only phase 5 means verified
+   complete. Review request chronology, exact scope and independent
+   receipt proof before authorizing an individual execution.
+   A request ID is not a bearer credential or permission to delete
+   an arbitrary account. The worker revalidates all state, receipt
+   digest/generation and chronology before provider/workspace mutations.
+   Explicit approval per queued request is still required: use the same
+   UUID as approved request environment override and `process --request-id
+   <opaque-uuid> --apply yes` argument only after checking the actual
+   reviewed job and selected request; do not change unrelated job config.
+   Never invoke with an arbitrary UID, email, a newly invented request,
+   or a guessed UUID. On failure keep access suppressed, investigate the
+   exact phase/ledger, and retry the same verified request only; never
+   mark completed simply because an execution returned.
+6. Support: use the existing private support mailbox, restrict access
+   to the controller's designated operator, and receive requests through
+   the authenticated intake/recovery workflow after release. For support
+   contact, do not request password, ID token, private diagnostic content,
+   or Google sign-in code. Receipt reference alone is not identity proof.
+   Accept a previously verified contact only under the disclosed
+   controller workflow; if identity is already deleted, verify ownership
+   proportionately before confirming status or sending completion.
+   Record deadline, request reference, operator, verification result and
+   generic completion date, not unnecessary personal details. Do not
+   promise automated completion contact; its separate limited retention,
+   access and delivery procedure still needs implementation/verification.
+   Respond promptly and record the actual verified status, escalating
+   exceptions rather than claiming success.
+7. Recovery: use only an independently restored isolated clone, reviewed
+   exact backup and independent receipt manifest. Replay suppression
+   before any restored workspace connection; confirm exact UID marker
+   and then run separately scoped physical cleanup on the clone after
+   independent manifest/proof checks. Verify unaffected data and no
+   restored stale owner recreation. Do not reopen public traffic simply
+   because markers replayed or a cleanup job passed. The ledger has
+   minimum retention but no automatic expiry until recoverable copies
+   and controller policy have been independently audited. Preserve the
+   no-public-traffic rollback and do not replay previous live Terraform
+   plans or migrations.
