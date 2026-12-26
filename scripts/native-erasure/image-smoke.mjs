@@ -33,4 +33,10 @@ assert.ifError(result.error)
 assert.equal(result.status,1,'Credential-free/default execution must fail closed')
 assert.equal(result.stdout,'','Default execution must not report a successful operation')
 assert.ok(result.stderr.includes(message),'Expected explicit fail-closed guard')
+if(mode==='restore'){
+ const cleanup=spawnSync(process.execPath,['--import','tsx',`scripts/native-erasure/${entry}`,'cleanup','--apply','yes'],{
+  env:{PATH:'/usr/local/bin',HOME:'/home/nonroot',NODE_ENV:'production',TSX_DISABLE_CACHE:'1'},encoding:'utf8',timeout:15000
+ })
+ assert.ifError(cleanup.error);assert.equal(cleanup.status,1);assert.equal(cleanup.stdout,'');assert.ok(cleanup.stderr.includes(message))
+}
 console.log(`Verified ${mode} image runtime and default-disabled entrypoint`)

@@ -20,3 +20,11 @@ describe('private staging-only erasure job gates',()=>{
   for(const changed of [{CRANKDOC_ERASURE_RESTORE_TRAFFIC_CLOSED:'no'},{CRANKDOC_ERASURE_APPROVED_RESTORE_INSTANCE:'wrong'},{CRANKDOC_CLOUD_SQL_INSTANCE:worker.CRANKDOC_CLOUD_SQL_INSTANCE},{CRANKDOC_ERASURE_RESTORE_ENABLED:'false'}])expect(()=>assertErasureConfig('restore',{...restore,...changed})).toThrow()
  })
 })
+
+describe('separate restore cleanup job',()=>{
+ it('requires an exact isolated clone, independent cleanup flag and manifest approval',()=>{
+  const cleanup={...restore,CRANKDOC_ERASURE_RESTORE_CLEANUP_ENABLED:'true',CRANKDOC_GCP_WORKLOAD:'private-erasure-restore-cleanup',CLOUD_RUN_JOB:'crankdoc-erasure-restore-cleanup',CRANKDOC_CLOUD_SQL_IAM_USER:`crankdoc-restore-cleanup@${project}.iam`}
+  expect(assertErasureConfig('restore-cleanup',cleanup).role).toBe('crankdoc_erasure_restore_cleanup')
+  for(const changed of [{CRANKDOC_ERASURE_RESTORE_CLEANUP_ENABLED:'false'},{CRANKDOC_ERASURE_RESTORE_TRAFFIC_CLOSED:'no'},{CRANKDOC_CLOUD_SQL_INSTANCE:worker.CRANKDOC_CLOUD_SQL_INSTANCE},{CRANKDOC_GCP_PROJECT_ID:'crankdoc-production-20261224'},{CLOUD_RUN_JOB:'crankdoc-erasure-restore'},{CRANKDOC_CLOUD_SQL_IAM_USER:restore.CRANKDOC_CLOUD_SQL_IAM_USER}])expect(()=>assertErasureConfig('restore-cleanup',{...cleanup,...changed})).toThrow()
+ })
+})

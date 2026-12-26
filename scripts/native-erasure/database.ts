@@ -9,7 +9,7 @@ type Db=Pick<Client,'query'>
 async function tx<T>(client:Db,config:ErasureConfig,work:()=>Promise<T>):Promise<T>{
  await client.query('BEGIN ISOLATION LEVEL READ COMMITTED')
  try{
-  const roleSql={crankdoc_erasure_worker:'SET LOCAL ROLE crankdoc_erasure_worker',crankdoc_erasure_restore:'SET LOCAL ROLE crankdoc_erasure_restore',crankdoc_erasure_receipt_writer:'SET LOCAL ROLE crankdoc_erasure_receipt_writer'}[config.role]
+  const roleSql={crankdoc_erasure_worker:'SET LOCAL ROLE crankdoc_erasure_worker',crankdoc_erasure_restore:'SET LOCAL ROLE crankdoc_erasure_restore',crankdoc_erasure_restore_cleanup:'SET LOCAL ROLE crankdoc_erasure_restore_cleanup',crankdoc_erasure_receipt_writer:'SET LOCAL ROLE crankdoc_erasure_receipt_writer'}[config.role]
   if(!roleSql)throw Error('Wrong private role')
   await client.query(roleSql)
   await client.query("SET LOCAL statement_timeout='15s'")
@@ -103,5 +103,24 @@ export async function restoreMarker(db:Db,config:ErasureConfig,request:ErasureRe
   await db.query('INSERT INTO public.account_erasure_requests(request_id,identity_uid,requested_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[request.requestId,request.uid,request.requestedAt])
   const {rows}=await db.query<{request_id:string;identity_uid:string;requested_at:Date|string}>('SELECT request_id,identity_uid,requested_at FROM public.account_erasure_requests WHERE identity_uid=$1',[request.uid])
   if(rows.length!==1||rows[0].request_id!==request.requestId||rows[0].identity_uid!==request.uid||timeIso(rows[0].requested_at)!==request.requestedAt)throw Error('Restore suppression marker conflict')
+ })
+}
+
+/** Separate isolated-clone-only role. It can neither insert markers nor
+ * advance deletion progress nor read Firebase. It may delete a restored
+ * owner only when the exact immutable replayed marker matches. */
+export async function restoreCleanupMarker(db:Db,config:ErasureConfig,request:ErasureRequest,apply=false){
+ if(config.role!=='crankdoc_erasure_restore_cleanup')throw Error('Wrong restore cleanup role')
+ validateRequest(request)
+ return tx(db,config,async()=>{
+  await db.query("SELECT set_config('crankdoc.erasure_request_id',$1,true)",[request.requestId])
+  await db.query("SELECT set_config('crankdoc.identity_uid',$1,true)",[request.uid])
+  await lockUid(db,request.uid)
+  const {rows}=await db.query<{request_id:string;identity_uid:string;requested_at:Date|string}>('SELECT request_id,identity_uid,requested_at FROM public.account_erasure_requests WHERE request_id=$1 AND identity_uid=$2',[request.requestId,request.uid])
+  if(rows.length!==1||rows[0].request_id!==request.requestId||rows[0].identity_uid!==request.uid||timeIso(rows[0].requested_at)!==request.requestedAt)throw Error('Restore cleanup marker mismatch')
+  if(!apply)return
+  await db.query('DELETE FROM public.app_users WHERE identity_uid=$1',[request.uid])
+  const absence=await db.query<{absent:boolean}>('SELECT NOT EXISTS(SELECT 1 FROM public.app_users WHERE identity_uid=$1) AS absent',[request.uid])
+  if(absence.rows.length!==1||absence.rows[0].absent!==true)throw Error('Restored workspace removal unverified')
  })
 }

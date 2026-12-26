@@ -54,6 +54,7 @@ jobs:
       - run: node scripts/cloud-migration/test-native-access.mjs
       - run: npx tsc --noEmit -p tsconfig.maintenance.json
       - run: npx tsc --noEmit -p tsconfig.reference.json
+      - run: npx tsc --noEmit --target es2022 --module esnext --moduleResolution bundler --strict --skipLibCheck --esModuleInterop scripts/native-erasure/restore-cli.ts scripts/native-erasure/config.test.ts scripts/native-erasure/restore.test.ts scripts/native-erasure/database.test.ts
       - run: npm run build
         env:
           CRANKDOC_STANDALONE: 'true'

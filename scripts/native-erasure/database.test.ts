@@ -3,13 +3,13 @@ import {readFileSync} from 'node:fs'
 import {PGlite} from '@electric-sql/pglite'
 import {describe,expect,it,vi} from 'vitest'
 import type {Client} from 'pg'
-import {ScopedErasureRepository,ScopedReceiptRepository,restoreMarker,withExclusiveRequest} from './database'
+import {ScopedErasureRepository,ScopedReceiptRepository,restoreMarker,restoreCleanupMarker,withExclusiveRequest} from './database'
 import type {ErasureConfig} from './config'
 import {processErasure,type ErasureRequest} from './workflow'
 import {confirmReceipt} from './receipt-intake'
 const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222',R='33333333-3333-4333-8333-333333333333',time='2026-12-25T10:00:00.000Z'
 const base={project:'crankdoc-staging-20261224',instance:'synthetic',database:'crankdoc' as const,user:'postgres',bucket:'synthetic'}
-async function fixture(){
+async function fixture(cleanup=false){
  const db=new PGlite()
  await db.exec(`CREATE ROLE crankdoc_workspace NOLOGIN NOBYPASSRLS;
  CREATE TABLE public.app_users(id uuid primary key default gen_random_uuid(),identity_uid text unique not null);
@@ -23,6 +23,7 @@ async function fixture(){
  ALTER TABLE public.synced_diagnostic_jobs ENABLE ROW LEVEL SECURITY; ALTER TABLE public.synced_diagnostic_jobs FORCE ROW LEVEL SECURITY;
  SET crankdoc.migration_target='gcp-staging';`)
  for(const name of ['06-native-erasure-foundation.sql','07-native-erasure-worker.sql','08-native-erasure-receipt-intake.sql'])await db.exec(readFileSync(new URL('../cloud-migration/sql/'+name,import.meta.url),'utf8').replace("current_database()<>'crankdoc'","current_database()<>'postgres'"))
+ if(cleanup){await db.exec("SET crankdoc.migration_target='gcp-staging-restore-cleanup'");await db.exec(readFileSync(new URL('../cloud-migration/sql/09-native-restore-cleanup.sql',import.meta.url),'utf8').replace("current_database()<>'crankdoc'","current_database()<>'postgres'"))}
  await db.query('INSERT INTO public.app_users(id,identity_uid) VALUES($1,$2),($3,$4)',[A,'synthetic-A',B,'synthetic-B'])
  await db.query('INSERT INTO public.garage_bikes(id,owner_id) VALUES($1,$1),($2,$2)',[A,B]);await db.query('INSERT INTO public.synced_diagnostic_jobs(id,owner_id) VALUES($1,$1),($2,$2)',[A,B])
  await db.query("SELECT set_config('crankdoc.identity_uid',$1,false)",['synthetic-A'])
@@ -82,4 +83,51 @@ describe('real SQL worker repository and restore marker in isolated PostgreSQL',
    expect((await db.query('SELECT count(*)::int AS n FROM public.app_users')).rows).toEqual([{n:2}])
   }finally{await db.close()}
  })
+})
+
+describe('isolated restored-owner cleanup SQL boundary',()=>{
+ it('physically removes only the exact replayed owner and both cascades; retry is harmless',async()=>{
+  const {db,bridge}=await fixture(true)
+  const config:ErasureConfig={...base,role:'crankdoc_erasure_restore_cleanup'}
+  const request:ErasureRequest={requestId:R,uid:'synthetic-A',requestedAt:time}
+  try{
+   await expect(restoreCleanupMarker(bridge,config,{...request,uid:'synthetic-B'},true)).rejects.toThrow('marker mismatch')
+   await expect(restoreCleanupMarker(bridge,config,{...request,requestedAt:'2026-12-24T10:00:00.000Z'},true)).rejects.toThrow('marker mismatch')
+   await restoreCleanupMarker(bridge,config,request)
+   expect((await db.query('SELECT count(*)::int AS n FROM public.app_users')).rows).toEqual([{n:2}])
+   for(let i=0;i<2;i++)await restoreCleanupMarker(bridge,config,request,true)
+   expect((await db.query('SELECT identity_uid FROM public.app_users')).rows).toEqual([{identity_uid:'synthetic-B'}])
+   for(const table of ['garage_bikes','synced_diagnostic_jobs'])expect((await db.query('SELECT owner_id FROM public.'+table)).rows).toEqual([{owner_id:B}])
+   expect((await db.query('SELECT request_id FROM public.account_erasure_requests')).rows).toEqual([{request_id:R}])
+   expect((await db.query('SELECT count(*)::int AS n FROM public.account_erasure_progress')).rows).toEqual([{n:0}])
+  }finally{await db.close()}
+ })
+ it('cleanup cannot invent a marker, change progress, inspect private content or delete unrelated owner',async()=>{
+  const {db}=await fixture(true)
+  try{
+   await db.exec('SET ROLE crankdoc_erasure_restore_cleanup')
+   await db.query("SELECT set_config('crankdoc.erasure_request_id',$1,false),set_config('crankdoc.identity_uid',$2,false)",[R,'synthetic-B'])
+   expect((await db.query('DELETE FROM public.app_users WHERE identity_uid=$1',['synthetic-B'])).affectedRows).toBe(0)
+   await expect(db.query('INSERT INTO public.account_erasure_requests(identity_uid) VALUES($1)',['synthetic-B'])).rejects.toThrow(/permission denied/)
+   await expect(db.query('UPDATE public.account_erasure_progress SET phase=5')).rejects.toThrow(/permission denied/)
+   await expect(db.query('SELECT * FROM public.garage_bikes')).rejects.toThrow(/permission denied/)
+   await expect(db.query('SELECT * FROM public.synced_diagnostic_jobs')).rejects.toThrow(/permission denied/)
+   await db.exec('RESET ROLE; SET ROLE crankdoc_erasure_restore')
+   await expect(db.query('DELETE FROM public.app_users')).rejects.toThrow(/permission denied/)
+   await db.exec('RESET ROLE')
+   expect((await db.query('SELECT count(*)::int AS n FROM public.app_users')).rows).toEqual([{n:2}])
+  }finally{await db.close()}
+ })
+})
+
+it('cleanup migration refuses the primary guard and an unexpected owner cascade inventory',async()=>{
+ const {db}=await fixture()
+ const migration=readFileSync(new URL('../cloud-migration/sql/09-native-restore-cleanup.sql',import.meta.url),'utf8').replace("current_database()<>'crankdoc'","current_database()<>'postgres'")
+ try{
+  await expect(db.exec(migration)).rejects.toThrow('isolated restore cleanup guard')
+  await db.exec("ROLLBACK; SET crankdoc.migration_target='gcp-staging-restore-cleanup'; ALTER TABLE public.garage_bikes DROP CONSTRAINT garage_bikes_owner_id_fkey")
+  await expect(db.exec(migration)).rejects.toThrow('cascade inventory')
+  await db.exec('ROLLBACK')
+  expect((await db.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname='crankdoc_erasure_restore_cleanup'")).rows).toEqual([{n:0}])
+ }finally{await db.close()}
 })

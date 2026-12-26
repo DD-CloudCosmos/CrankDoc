@@ -1,5 +1,7 @@
 # Private erasure worker / suppression ledger candidate (source only)
 
+> Isolated restore cleanup successor: [restored data cleanup](erasure-restore-cleanup.md). No production activation is implied; the new cleanup role is deliberately separate from both marker replay and the normal worker.
+
 > Superseding staging-only source candidate: see [receipt-only durable intake](erasure-receipt-intake.md). It adds migration 08, a separate receipt writer and status role, and a default-off owner route/UI. Only the receipt writer creates/records receipt evidence; the deletion worker verifies it read-only and refuses phase0. Earlier descriptions of unexposed foundation and combined worker receipt writing describe the prior stage. No runtime membership or deployment is approved.
 
 **Do not enable signup, request intake, a user-facing deletion UI, or grant any
