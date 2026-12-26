@@ -10,7 +10,7 @@ import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { siteOrigin,isIndexable } from "@/lib/siteOrigin";
 import { connection } from "next/server";
 import { getNativeIdentityConfig } from "@/lib/gcp/identity-config";
-import { getLegalRegisteredOffice } from "@/lib/gcp/legal-notice";
+import { getLegalRegisteredOffice,getReviewedTermsDate } from "@/lib/gcp/legal-notice";
 import { vinLookupEnabled } from "@/lib/gcp/vin-lookup";
 import { generateWebApplicationSchema } from "@/lib/structuredData";
 
@@ -79,7 +79,7 @@ export default async function RootLayout({
         </a>
         <JsonLd data={generateWebApplicationSchema()} />
         <OfflineIndicator />
-        <AppFrame accountsEnabled={!native||Boolean(getNativeIdentityConfig())} legalNoticeEnabled={Boolean(getLegalRegisteredOffice())} vinEnabled={vinLookupEnabled()}>{children}</AppFrame>
+        <AppFrame accountsEnabled={!native||Boolean(getNativeIdentityConfig())} legalNoticeEnabled={Boolean(getLegalRegisteredOffice())} termsEnabled={Boolean(getReviewedTermsDate())} vinEnabled={vinLookupEnabled()}>{children}</AppFrame>
         <InstallPrompt />
         <ServiceWorkerRegistration />
         {process.env.NEXT_PUBLIC_CRANKDOC_HOSTING!=='google'&&<Analytics />}

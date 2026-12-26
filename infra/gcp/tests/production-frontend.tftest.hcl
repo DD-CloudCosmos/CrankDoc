@@ -48,6 +48,9 @@ run "approved_frontend_routes_only_public_workload" {
     legal_notice_enabled                       = true
     legal_notice_reviewed                      = true
     legal_registered_office                    = "QA Address 1, 1000 Test City, Belgium"
+    terms_enabled                              = true
+    terms_reviewed                             = true
+    terms_effective_date                       = "2026-01-01"
   }
   assert {
     condition     = length(google_compute_region_network_endpoint_group.production) == 1 && google_cloud_run_v2_service.app["public"].ingress == "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" && google_cloud_run_v2_service.app["private-admin"].ingress == "INGRESS_TRAFFIC_ALL" && google_cloud_run_v2_service.app["public"].invoker_iam_disabled && google_cloud_run_v2_service.app["public"].default_uri_disabled && !google_cloud_run_v2_service.app["private-admin"].invoker_iam_disabled && !google_cloud_run_v2_service.app["private-admin"].default_uri_disabled && length(google_compute_security_policy.production) == 1
@@ -142,6 +145,38 @@ run "reject_unapproved_apple_provider" {
     native_accounts_enabled     = true
     native_oauth_helper_enabled = true
     native_apple_enabled        = true
+  }
+  expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
+}
+
+run "public_web_denied_without_reviewed_terms" {
+  command = plan
+  variables {
+    project_id                                 = "crankdoc-production-test"
+    environment                                = "production"
+    approved_frontend_origin                   = "https://crankdoc.example.test"
+    database_tier                              = "db-custom-1-3840"
+    production_certificate_preparation_enabled = true
+    production_frontend_enabled                = true
+    allow_public_invocation                    = true
+    production_edge_guard_enabled              = true
+    production_web_access_enabled              = true
+    legal_notice_enabled                       = true
+    legal_notice_reviewed                      = true
+    legal_registered_office                    = "QA Address 1, 1000 Test City, Belgium"
+  }
+  expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
+}
+
+run "reject_future_terms_even_if_reviewed" {
+  command = plan
+  variables {
+    terms_enabled           = true
+    terms_reviewed          = true
+    terms_effective_date    = "2999-01-01"
+    legal_notice_enabled    = true
+    legal_notice_reviewed   = true
+    legal_registered_office = "QA Address 1, 1000 Test City, Belgium"
   }
   expect_failures = [google_cloud_run_v2_service.app["public"], google_cloud_run_v2_service.app["private-admin"]]
 }

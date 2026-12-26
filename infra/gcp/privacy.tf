@@ -25,3 +25,16 @@ variable "nhtsa_transfer_reviewed" {
   type    = bool
   default = false
 }
+variable "terms_enabled" {
+  description = "Publish separately reviewed free-service terms."
+  type        = bool
+  default     = false
+}
+variable "terms_reviewed" {
+  type    = bool
+  default = false
+}
+variable "terms_effective_date" {
+  type    = string
+  default = ""
+}

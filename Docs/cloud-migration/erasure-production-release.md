@@ -352,3 +352,45 @@ The production runtime gate requires the real front-door edge policy,
 existing protected staging IAP is allowed for private QA only. Neither
 secret access nor completion verification authorizes incoming deletion
 requests, worker execution, production registration or public cutover.
+
+## Production Google branding and public terms gate (verified console)
+
+26 December: production Google Auth Platform is External / In production,
+with zero users under the displayed cap and no configured sensitive or
+restricted scopes; the Verification centre says data-access verification is
+not required but branding is not being shown. Branding name CrankDoc and
+support@crankdoc.com are present, crankdoc.com is an authorized domain,
+but homepage/privacy/terms URLs are blank and branding verification is not
+submitted. This is separate from stage sign-in and the hard-closed Identity
+Platform production signup. The Search Console work-account welcome page did
+not show an existing verified domain; verify ownership under a project
+owner/editor before submitting. Per [Google's authentication policy](https://developers.google.com/identity/verification/authentication-policy-compliance)
+a public canonical homepage, privacy/terms links and domain verification
+are needed for brand verification; [the published review workflow](https://developers.google.com/identity/verification/authentication-verification)
+describes the separate review. Do not request extra scopes, switch audience
+or submit an incomplete brand verification. Set actual canonical links
+after the public pages are reachable; never enter a parked or private URL
+as if it were the public production homepage.
+
+The draft free-service terms page and discreet footer link are source-only
+and gated by separate controller review and effective date. Terms do not
+waive mandatory consumer rights or claim a paid subscription exists.
+Review legal/operator/contact fields before publishing: the Belgian FPS
+Economy [company website identification guidance](https://economie.fgov.be/nl/themas/online/elektronische-handel/verkoop-internet/bedrijfswebsite-en-accounts-op)
+says online sales/service providers need appropriate identification and
+contact details, including a telephone number where applicable. Existing
+support email and company contact form are approved; check which business
+contact telephone is required for the actual free service scope before
+public cutover and never publish a personal telephone without approval.
+[EU digital service protections](https://eur-lex.europa.eu/eli/dir/2019/770/oj)
+and Belgian consumer rules may apply depending on service/processing.
+Any later paid offer requires separately reviewed purchase information,
+clear pre-contract terms/acceptance, cancellation and applicable rights.
+This draft is not legal certification or a binding agreement accepted
+on the operator's behalf.
+
+For Android mobile QA, use the actual shared canonical link in the normal
+browser. An embedded viewer may fail Google's [supported sign-in guidance](https://developers.google.com/identity/siwg/best-practices);
+never weaken authentication to accommodate an embedded browser. Guest-only
+public cutover can be separate from public registration while branding
+and account erasure readiness are still under review.

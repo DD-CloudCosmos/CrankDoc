@@ -380,6 +380,17 @@ resource "google_cloud_run_v2_service" "app" {
           value = var.legal_registered_office
         }
       }
+      dynamic "env" {
+        for_each = each.key == "public" && var.terms_enabled ? {
+          CRANKDOC_TERMS_ENABLED        = "true"
+          CRANKDOC_TERMS_REVIEWED       = var.terms_reviewed ? "true" : "false"
+          CRANKDOC_TERMS_EFFECTIVE_DATE = var.terms_effective_date
+        } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
       # Independent status-only completion route; no erasure request or
       # registration activation, no plaintext secret in any Terraform input.
       dynamic "env" {
@@ -432,6 +443,10 @@ resource "google_cloud_run_v2_service" "app" {
     precondition {
       condition     = !var.production_web_access_enabled || (var.legal_notice_enabled && var.legal_notice_reviewed && length(trimspace(var.legal_registered_office)) >= 20)
       error_message = "Public access requires a reviewed, accessible legal notice and verified company address."
+    }
+    precondition {
+      condition     = !(var.terms_enabled || var.production_web_access_enabled) || (var.terms_enabled && var.terms_reviewed && var.legal_notice_enabled && var.legal_notice_reviewed && can(regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", var.terms_effective_date)) && try(formatdate("YYYY-MM-DD", "${var.terms_effective_date}T00:00:00Z") == var.terms_effective_date && timecmp("${var.terms_effective_date}T00:00:00Z", plantimestamp()) <= 0, false))
+      error_message = "Public access requires reviewed service terms and a valid effective date alongside the legal notice."
     }
     precondition {
       condition     = !var.native_registration_enabled || (var.legal_notice_enabled && var.legal_notice_reviewed && var.account_privacy_verified)

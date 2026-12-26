@@ -16,3 +16,10 @@ it('does not present a legal link to a disabled native page',()=>{
  render(<AppFrame legalNoticeEnabled={false}><p>Workshop</p></AppFrame>)
  expect(screen.queryByRole('link',{name:'Legal & privacy'})).not.toBeInTheDocument()
 })
+
+it('links reviewed terms discretely only with the native legal footer',()=>{
+ vi.stubEnv('NEXT_PUBLIC_CRANKDOC_HOSTING','google')
+ render(<AppFrame legalNoticeEnabled={true} termsEnabled={true}><p>Workshop</p></AppFrame>)
+ expect(screen.getByRole('contentinfo')).toContainElement(screen.getByRole('link',{name:'Terms of use'}))
+ expect(screen.getByRole('link',{name:'Terms of use'})).toHaveAttribute('href','/terms')
+})

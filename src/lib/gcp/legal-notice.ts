@@ -5,3 +5,13 @@ export function getLegalRegisteredOffice(){
  return value
 }
 
+
+/** Draft service terms are unavailable until controller review and effective
+ * date; no office address is exposed via client options. */
+export function getReviewedTermsDate(env:Record<string,string|undefined>=process.env){
+ const date=env.CRANKDOC_TERMS_EFFECTIVE_DATE??''
+ if(env.NEXT_PUBLIC_CRANKDOC_HOSTING!=='google'||env.CRANKDOC_LEGAL_NOTICE_ENABLED!=='true'||env.CRANKDOC_TERMS_ENABLED!=='true'||env.CRANKDOC_TERMS_REVIEWED!=='true'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null
+ const parsed=new Date(date+'T00:00:00Z')
+ if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date||parsed.getTime()>Date.now())return null
+ return date
+}

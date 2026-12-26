@@ -1,7 +1,8 @@
 import type {Metadata} from 'next'
 import {notFound} from 'next/navigation'
 import {vinLookupEnabled} from '@/lib/gcp/vin-lookup'
-import {getLegalRegisteredOffice} from '@/lib/gcp/legal-notice'
+import {getLegalRegisteredOffice,getReviewedTermsDate} from '@/lib/gcp/legal-notice'
+import {getErasureCompletionConfig} from '@/lib/gcp/erasure-completion'
 
 export const dynamic='force-dynamic'
 export const metadata:Metadata={title:'Legal & privacy',description:'CrankDoc operator details and privacy information.',robots:{index:false,follow:true}}
@@ -15,6 +16,7 @@ export default async function PrivacyPage(){
  return <article className="mx-auto max-w-[760px] px-5 pb-8 pt-8 sm:px-8 sm:pt-14">
    <h1 className="text-[30px] font-semibold tracking-tight sm:text-[38px]">Legal &amp; privacy</h1>
    <p className="mt-3 text-[16px] leading-relaxed text-muted-foreground">Who operates CrankDoc and how we handle your information.</p>
+   {getReviewedTermsDate()&&<a href="/terms" className="mt-3 inline-flex text-sm text-link">Terms of use</a>}
    <div className="mt-8 space-y-8 text-[15px] leading-relaxed">
     <section aria-labelledby="operator" className="rounded-2xl border border-separator bg-card p-5 sm:p-6">
      <h2 id="operator" className="text-lg font-semibold">Company details</h2>
@@ -25,6 +27,7 @@ export default async function PrivacyPage(){
     <section aria-labelledby="purposes"><h2 id="purposes" className="text-lg font-semibold">Why we process information</h2><p className="mt-2 text-muted-foreground">Information needed to provide your requested account and workspace is processed for performance of that service. We use technical records under our legitimate interest in securing and maintaining the service, and process information when necessary to comply with legal obligations or handle a request you make. We do not use your workspace notes or photos for advertising.</p></section>
     <section aria-labelledby="security"><h2 id="security" className="text-lg font-semibold">Service operation and security</h2><p className="mt-2 text-muted-foreground">Necessary browser storage, session cookies and technical information such as IP addresses, request metadata, authentication events and errors help provide the requested service, prevent abuse and troubleshoot issues. The native service uses Google Cloud; the workspace database is in Belgium, backups are in the EU and other provider processing or logging may occur elsewhere. For information about Google’s data processing, see <a className="text-link underline-offset-4 hover:underline" href="https://firebase.google.com/support/privacy">Firebase privacy information</a>.</p></section>
     <section aria-labelledby="vin"><h2 id="vin" className="text-lg font-semibold">Optional VIN decoding</h2><p className="mt-2 text-muted-foreground">{!vinLookupEnabled()&&'VIN decoding is currently unavailable. '}When this optional lookup is enabled and you choose to use it, the VIN is sent to the US National Highway Traffic Safety Administration (NHTSA) to identify the vehicle. It is not necessary to use this external service: you can choose your motorcycle manually. See <a className="text-link underline-offset-4 hover:underline" href="https://www.nhtsa.gov/vin-decoder">NHTSA VIN decoder</a>.</p></section>
+    {getErasureCompletionConfig()&&<section aria-labelledby="completion"><h2 id="completion" className="text-lg font-semibold">Checking account deletion</h2><p className="mt-2 text-muted-foreground">When available, a private, time-limited completion code lets you check the generic status of a confirmed deletion request without signing in. The code is cryptographically signed for that request; we do not store a separate per-account copy of the code or use it to authenticate an account. Keep the code private and contact support if it is lost or expires.</p></section>}
     <section aria-labelledby="retention"><h2 id="retention" className="text-lg font-semibold">Retention and your choices</h2><p className="mt-2 text-muted-foreground">We retain information as necessary to provide the service, comply with applicable obligations, and protect the service or resolve disputes. Operational logging is configured for 30 days by default, while mandatory audit logs are kept for 400 days. The database is configured to retain seven automated backups and seven days of point-in-time recovery logs; other backups and identity-provider records may have separate retention periods. Deleting workspace data does not delete copies you have exported or local browser records on other devices. Contact us for access, correction, erasure, restriction, portability where applicable, or to object to processing. We may verify your identity before granting a request. We respond within applicable legal deadlines, ordinarily one month. You may also contact the <a className="text-link underline-offset-4 hover:underline" href="https://www.gegevensbeschermingsautoriteit.be/">Belgian Data Protection Authority</a>.</p></section>
    </div>
  </article>
