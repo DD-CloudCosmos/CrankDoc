@@ -242,3 +242,27 @@ after exact primary verification; it is not an intake or worker migration.
    and controller policy have been independently audited. Preserve the
    no-public-traffic rollback and do not replay previous live Terraform
    plans or migrations.
+
+## Installed-mobile cutover smoke (separate from account erasure)
+
+Manifest identity is pinned to the original same-origin root ID and the
+start URL is the public landing, not the private workspace. A self-contained
+static offline page is pre-cached even if the native root response is
+private/no-store. Public diagnostics are cached only when response headers
+allow; private workspace, garage, account and auth remain network-only.
+Use the isolated `node scripts/cloud-migration/test-offline-launch.mjs`
+browser fixture (set `CHROME_PATH` to an existing Chrome executable if
+Playwright's browser is not installed) for a real Chromium offline routing
+check with no real account or data. This does not establish full app
+hydration or an installed Android cold launch.
+
+Before public cutover, open the candidate on Android, install it, load a
+public diagnosis while online, fully close it, switch to airplane mode, and
+reopen from its icon. Verify the offline message and any available loaded
+diagnosis, then reconnect and check normal guest/sign-in/workspace flow.
+Never cache a signed-in workspace to make the cold launch pass. For existing
+Vercel installs, export guest records at the old origin and import at the
+new domain before replacing the old icon; a same-origin manifest ID cannot
+transfer the installed origin or browser-local guest records. See
+[Chrome manifest identity](https://developer.chrome.com/docs/capabilities/pwa-manifest-id)
+and [PWA origin migration](https://developer.chrome.com/blog/seamless-pwa-origin-migration).
