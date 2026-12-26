@@ -1,0 +1,18 @@
+// @vitest-environment node
+import {describe,expect,it,vi} from 'vitest'
+import {confirmReceipt,handleReceiptRequest,type ReceiptRepository} from './receipt-intake'
+import type {Ledger,ReceiptProof} from './workflow'
+const id='11111111-1111-4111-8111-111111111111',request={requestId:id,uid:'synthetic-A',requestedAt:'2026-12-25T10:00:00.000Z'},proof={generation:'123',sha256:'a'.repeat(64)}
+function fixture(){let phase=0,p:ReceiptProof|null=null,stored=false;const repo:ReceiptRepository={load:vi.fn(async()=>({...request,phase,receipt:p})),record:vi.fn(async(proof)=>{p=proof;phase=1})};const ledger:Ledger={ensure:vi.fn(async()=>{stored=true;return proof}),verify:vi.fn(async()=>{if(!stored)throw Error('missing ledger')})};return{repo,ledger,drop:()=>{stored=false},phase:()=>phase,run:()=>confirmReceipt(id,repo,ledger)}}
+describe('receipt-only durable writer, no provider dependency',()=>{
+ it('verifies independent receipt after recording, retries without rewriting',async()=>{const f=fixture();expect(await f.run()).toEqual({requestId:id,durable:true});await f.run();expect(f.ledger.ensure).toHaveBeenCalledOnce();expect(f.ledger.verify).toHaveBeenCalledTimes(2);expect(f.phase()).toBe(1)})
+ it('never acknowledges absent or unverifiable ledger, safely resumes orphaned object write',async()=>{const f=fixture();vi.mocked(f.repo.record).mockRejectedValueOnce(Error('DB down'));await expect(f.run()).rejects.toThrow();expect(f.phase()).toBe(0);expect(await f.run()).toEqual({requestId:id,durable:true});f.drop();await expect(f.run()).rejects.toThrow()})
+ it('cannot accept a different queued request',async()=>{const f=fixture();vi.mocked(f.repo.load).mockResolvedValueOnce({...request,requestId:'22222222-2222-4222-8222-222222222222',phase:0,receipt:null});await expect(f.run()).rejects.toThrow();expect(f.ledger.ensure).not.toHaveBeenCalled()})
+})
+const origin='https://crankdoc-erasure-receipt-123456789012.europe-west1.run.app'
+const req=(data:unknown={requestId:id},auth='Bearer synthetic-token',url=origin+'/receipt')=>new Request(url,{method:'POST',headers:{authorization:auth,'content-type':'application/json'},body:JSON.stringify(data)})
+describe('private receipt service HTTP boundary',()=>{
+ it('requires independently verified caller and sends only opaque request ID',async()=>{const verify=vi.fn().mockResolvedValue(true),confirm=vi.fn().mockResolvedValue({requestId:id,durable:true});const r=await handleReceiptRequest(req(),origin,verify,confirm);expect(r.status).toBe(200);expect(await r.json()).toEqual({requestId:id,durable:true});expect(confirm).toHaveBeenCalledWith(id);expect(r.headers.get('cache-control')).toBe('no-store')})
+ it('rejects wrong caller/path and forged UID or oversized content before DB work',async()=>{const confirm=vi.fn(),verify=vi.fn().mockResolvedValue(false);expect((await handleReceiptRequest(req(),origin,verify,confirm)).status).toBe(403);verify.mockResolvedValue(true);for(const r of [req({requestId:id,uid:'synthetic-B'}),req({requestId:'x'.repeat(2048)}),req({requestId:id},'Bearer synthetic-token',origin+'/different')])expect((await handleReceiptRequest(r,origin,verify,confirm)).status).not.toBe(200);expect(confirm).not.toHaveBeenCalled()})
+ it('returns generic unavailable on ledger failure or mismatched response',async()=>{const verify=vi.fn().mockResolvedValue(true),confirm=vi.fn().mockRejectedValueOnce(Error('private details')).mockResolvedValueOnce({requestId:'wrong',durable:true});for(let i=0;i<2;i++){const r=await handleReceiptRequest(req(),origin,verify,confirm);expect(r.status).toBe(503);expect(await r.json()).toEqual({error:'Receipt unavailable'})}})
+})

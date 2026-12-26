@@ -1,9 +1,12 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { nativeReferenceEnabled } from '@/lib/gcp/reference-repository'
 import { getAccount } from '@/lib/account'
 import { AccountForm } from '../AccountForm'
 
 export const dynamic = 'force-dynamic'
 export default async function ResetPasswordPage() {
+  if(nativeReferenceEnabled())redirect('/account')
   const account = await getAccount()
   return <div className="mx-auto max-w-[500px] px-4 py-6 sm:py-12">
     {account ? <AccountForm resetPassword /> : <section className="rounded-[20px] bg-card p-5">

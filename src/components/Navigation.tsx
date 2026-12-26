@@ -31,17 +31,19 @@ const moreItems = [
   { name: "Glossary", href: "/glossary", icon: BookOpen },
   { name: "Recalls", href: "/recalls", icon: AlertTriangle },
   { name: "VIN Decoder", href: "/vin", icon: ScanLine },
-  { name: "Your account", href: "/account", icon: UserRound },
+  { name: "Your account", href: "/account?manage=1", icon: UserRound },
   { name: "About CrankDoc", href: "/", icon: BookText },
 ];
 
 /** A route is active for its own path and any nested path (e.g. /bikes/123). */
 function isActiveRoute(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const route=href.split("?")[0];
+  if (route === "/") return pathname === "/";
+  return pathname === route || pathname.startsWith(`${route}/`);
 }
 
-export function Navigation() {
+export function Navigation({ accountsEnabled = true, vinEnabled = true }: { accountsEnabled?: boolean; vinEnabled?: boolean } = {}) {
+  const visibleMoreItems=moreItems.filter(item=>(accountsEnabled||!item.href.startsWith("/account"))&&(vinEnabled||item.href!=="/vin"));
   const pathname = usePathname();
   const privateRoute = pathname.startsWith("/garage");
   const activeJob = pathname.startsWith("/garage/diagnose/");
@@ -50,7 +52,7 @@ export function Navigation() {
     { name: "Home", href: "/workspace", icon: Home, active: pathname === "/workspace" || pathname === "/garage" || pathname === "/preview/workspace" },
     { name: "Diagnose", href: diagnoseHref, icon: Activity, active: pathname.startsWith("/diagnose") || pathname.startsWith("/garage/diagnose") },
     { name: "Bikes", href: "/bikes", icon: Bike, active: pathname.startsWith("/bikes") },
-    { name: "Garage", href: "/garage/bikes", icon: Warehouse, active: pathname.startsWith("/garage/bikes") },
+    { name: "Garage", href: accountsEnabled ? "/garage/bikes" : "/workspace#guest-garage", icon: Warehouse, active: pathname.startsWith("/garage/bikes") },
   ];
   const desktopItems = [...tabItems.map(({ name, href, active }) => ({ name, href, active })), { name: "Codes", href: "/dtc", active: pathname.startsWith("/dtc") }];
   const [searchOpen, setSearchOpen] = useState(false);
@@ -84,14 +86,13 @@ export function Navigation() {
     };
   }, [moreOpen]);
 
-  const moreActive = !tabItems.some(item => item.active) && moreItems.some((item) => isActiveRoute(pathname, item.href));
+  const moreActive = !tabItems.some(item => item.active) && visibleMoreItems.some((item) => isActiveRoute(pathname, item.href));
 
   if (pathname === "/") {
     return <header className="bg-background"><div className="mx-auto flex h-[60px] max-w-[1280px] items-center justify-between px-4 sm:px-7">
       <Link href="/" aria-label="CrankDoc home" className="flex min-h-11 items-center"><Logo /></Link>
       <nav aria-label="Public" className="flex items-center gap-4">
-        <Link href="/workspace" className="hidden min-h-11 items-center text-[14px] font-medium text-muted-foreground sm:inline-flex">Workspace</Link>
-        <Link href="/account" className="inline-flex min-h-11 items-center rounded-full border border-separator px-4 text-[14px] font-medium text-link">Sign in</Link>
+        {accountsEnabled ? <><Link href="/workspace" className="hidden min-h-11 items-center text-[14px] font-medium text-muted-foreground sm:inline-flex">Workspace</Link><Link href="/account" className="inline-flex min-h-11 items-center rounded-full border border-separator px-4 text-[14px] font-medium text-link">Sign in</Link></> : <Link href="/workspace" className="inline-flex min-h-11 items-center rounded-full border border-separator px-4 text-[14px] font-medium text-link">Open workspace</Link>}
       </nav>
     </div></header>
   }
@@ -127,7 +128,7 @@ export function Navigation() {
             <div className="relative" ref={desktopMoreRef}>
               <button type="button" className={cn("text-[13px] min-h-11", moreActive ? "text-foreground font-semibold" : "text-muted-foreground")} aria-label="More tools" aria-expanded={moreOpen} onClick={() => setMoreOpen(prev => !prev)}>More</button>
               {moreOpen && <div className="absolute top-full right-0 w-52 rounded-[14px] bg-card shadow-float">
-                {moreItems.filter(item => item.href !== "/bikes" && item.href !== "/dtc").map(item => <Link key={item.href} href={item.href} onClick={event => { setMoreOpen(false); if (privateRoute) { event.preventDefault(); window.location.assign(item.href) } }} prefetch={false} aria-current={isActiveRoute(pathname, item.href) ? 'page' : undefined} className="flex min-h-11 items-center gap-2 px-4 text-[15px] hover:bg-accent/60"><item.icon className="h-4 w-4" aria-hidden="true" />{item.name}</Link>)}
+                {visibleMoreItems.filter(item => item.href !== "/bikes" && item.href !== "/dtc").map(item => <Link key={item.href} href={item.href} onClick={event => { setMoreOpen(false); if (privateRoute) { event.preventDefault(); window.location.assign(item.href) } }} prefetch={false} aria-current={isActiveRoute(pathname, item.href) ? 'page' : undefined} className="flex min-h-11 items-center gap-2 px-4 text-[15px] hover:bg-accent/60"><item.icon className="h-4 w-4" aria-hidden="true" />{item.name}</Link>)}
               </div>}
             </div>
           </nav>
@@ -191,7 +192,7 @@ export function Navigation() {
 
             {moreOpen && (
               <div className="absolute bottom-full right-2 mb-3 w-56 max-h-[calc(100dvh-135px-env(safe-area-inset-bottom))] overflow-y-auto rounded-[14px] bg-card shadow-float">
-                {moreItems.map((item) => {
+                {visibleMoreItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = isActiveRoute(pathname, item.href);
                   return (

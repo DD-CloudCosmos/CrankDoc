@@ -151,41 +151,29 @@ forum at ninja400riders.com may have community-sourced links.
 
 ## How to Ingest Manuals into CrankDoc
 
-Once you have a PDF downloaded, use the ingestion script to add it to the RAG vector database:
+Native Google Cloud deployments use the private maintenance Cloud Run Job,
+not the old Supabase scripts. Only use material whose storage, processing and
+external-model transfer are authorized. Do not fetch or ingest manuals simply
+because a link exists in this historical source inventory.
 
-```bash
-# Example: Ingest a Honda CBR600RR service manual
-npx tsx scripts/ingest-document.ts \
-  --file ./data/manuals/honda-cbr600rr-service-2003.pdf \
-  --make Honda \
-  --model CBR600RR \
-  --year-start 2003 \
-  --year-end 2004 \
-  --type service_manual
+1. Upload the reviewed PDF to the project's private manual bucket, with a
+   generation precondition to avoid replacing an existing object.
+2. Run the isolated maintenance job in read-only/dry-run mode first, specifying
+   `ingest --object service-manuals/example.pdf --generation <generation> --make
+   Honda --model CB1000R --year-start 2008 --year-end 2008 --type service_manual
+   --max-document-bytes <approved-limit>`.
+3. Review the dry-run chunk count, bytes and duplicate status. Only a separate
+   authorized operation with an explicit input limit, model secrets, rights to
+   share the content, and flags `--apply yes --allow-external-processing yes`
+   generates embeddings. Source and chunks are then stored atomically in Cloud SQL.
+4. Execute the job's default `verify` operation to confirm storage and native
+   vector health. Use `extract` only for private structured review results; it
+   never publishes into the catalogue.
 
-# Example: Ingest a Kymco AK 550 service manual
-npx tsx scripts/ingest-document.ts \
-  --file ./data/manuals/kymco-ak550-service.pdf \
-  --make Kymco \
-  --model "AK 550i" \
-  --year-start 2017 \
-  --type service_manual
-
-# Example: Ingest a BMW R1250GS rider's manual
-npx tsx scripts/ingest-document.ts \
-  --file ./data/manuals/bmw-r1250gs-riders-manual.pdf \
-  --make BMW \
-  --model R1250GS \
-  --year-start 2019 \
-  --type owners_manual
-```
-
-### What the script does:
-1. Parses the PDF and extracts text (motorcycle-manual-aware parsing)
-2. Chunks the text into searchable sections
-3. Generates vector embeddings via OpenAI
-4. Stores everything in Supabase (`document_sources` + `document_chunks`)
-5. Links to the matching motorcycle in the database
+See [the native infrastructure runbook](../infra/gcp/README.md). Historical
+`scripts/ingest-document.ts`, `embed-existing-data.ts` and
+`extract-to-tables.ts` are Supabase rollback/legacy utilities, not the native
+maintenance entry points.
 
 ### Supported manual types:
 - `service_manual` — workshop/repair manuals
@@ -195,7 +183,7 @@ npx tsx scripts/ingest-document.ts \
 
 ### After ingesting, verify with:
 ```bash
-npx tsx scripts/verify-vector-data.ts
+gcloud run jobs execute crankdoc-maintenance --region=europe-west1 --project=<reviewed-project> --wait
 ```
 
 ### Suggested folder structure:

@@ -1,0 +1,15 @@
+{
+  "name": "crankdoc-erasure-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.24.0 <25"
+  },
+  "dependencies": {
+    "@google-cloud/cloud-sql-connector": "1.13.2",
+    "@google-cloud/storage": "9.1.0",
+    "firebase-admin": "14.7.0",
+    "pg": "8.23.1",
+    "tsx": "4.21.0"
+  }
+}

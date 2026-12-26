@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, fred/crankdoc-google-cloud-migration]
   pull_request:
-    branches: [master]
+    branches: [master, fred/crankdoc-workspace-redesign]
 
 jobs:
   ci:
@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.22.1
+          node-version: 24.24.0
           cache: npm
 
       - name: Install dependencies
@@ -38,3 +38,27 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+  native-gcp:
+    name: Native migration integrity and build
+    runs-on: ubuntu-latest
+    if: github.ref_name == 'fred/crankdoc-google-cloud-migration' || github.head_ref == 'fred/crankdoc-google-cloud-migration'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/cloud-migration/*.test.mjs
+      - run: node scripts/cloud-migration/test-native-access.mjs
+      - run: npx tsc --noEmit -p tsconfig.maintenance.json
+      - run: npx tsc --noEmit -p tsconfig.reference.json
+      - run: npx tsc --noEmit --target es2022 --module esnext --moduleResolution bundler --strict --skipLibCheck --esModuleInterop scripts/native-erasure/restore-cli.ts scripts/native-erasure/config.test.ts scripts/native-erasure/restore.test.ts scripts/native-erasure/database.test.ts
+      - run: npm run build
+        env:
+          CRANKDOC_STANDALONE: 'true'
+          NEXT_PUBLIC_CRANKDOC_HOSTING: google
+          NEXT_PUBLIC_CRANKDOC_ENVIRONMENT: staging
+          NEXT_PUBLIC_SITE_URL: https://staging.example.test
+          NEXT_TELEMETRY_DISABLED: '1'

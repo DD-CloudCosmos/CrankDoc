@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReferenceOne } from '@/lib/gcp/reference-repository'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
@@ -16,12 +17,12 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { treeId } = await params
-  const supabase = createServerClient()
-  const { data: tree } = await supabase
+  const supabase = nativeReferenceEnabled()?null:createServerClient()
+  const { data: tree } = supabase ? await supabase
     .from('diagnostic_trees')
     .select('title, motorcycle_id')
     .eq('id', treeId)
-    .single()
+    .single() : {data:await readReferenceOne('diagnostic_trees',{filters:[{column:'id',op:'eq',value:treeId}]})}
 
   if (!tree) {
     return { title: 'Diagnostic Tree | CrankDoc' }
@@ -29,11 +30,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   let bikeName = 'Universal'
   if (tree.motorcycle_id) {
-    const { data: motorcycle } = await supabase
+    const { data: motorcycle } = supabase ? await supabase
       .from('motorcycles')
       .select('make, model')
       .eq('id', tree.motorcycle_id)
-      .single()
+      .single() : {data:await readReferenceOne('motorcycles',{filters:[{column:'id',op:'eq',value:tree.motorcycle_id}]})}
     if (motorcycle) {
       bikeName = `${motorcycle.make} ${motorcycle.model}`
     }
@@ -54,6 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 async function getTree(treeId: string): Promise<DiagnosticTree | null> {
+  if(nativeReferenceEnabled())return readReferenceOne("diagnostic_trees",{filters:[{column:"id",op:"eq",value:treeId}]})
   const supabase = createServerClient()
 
   const { data, error } = await supabase
@@ -71,15 +73,15 @@ async function getTree(treeId: string): Promise<DiagnosticTree | null> {
 }
 
 async function getMotorcycleName(motorcycleId: string): Promise<string | null> {
-  const supabase = createServerClient()
+  const supabase = nativeReferenceEnabled()?null:createServerClient()
 
-  const { data, error } = await supabase
+  const { data, error } = supabase ? await supabase
     .from('motorcycles')
     .select('*')
     .eq('id', motorcycleId)
-    .single()
+    .single() : {data:await readReferenceOne('motorcycles',{filters:[{column:'id',op:'eq',value:motorcycleId}]}),error:null}
 
-  if (error) {
+  if (error || !data) {
     console.error('Error fetching motorcycle:', error)
     return null
   }

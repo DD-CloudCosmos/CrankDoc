@@ -19,7 +19,7 @@ export default function AdminLayout({
           <p className="text-sm font-medium text-caution-foreground">
             Admin Dashboard
           </p>
-          <AdminLogoutButton />
+          {process.env.CRANKDOC_GCP_DATABASE_ENABLED==='true'?<span className="text-sm text-caution-foreground">Google Cloud IAM</span>:<AdminLogoutButton />}
         </div>
       </div>
       {children}

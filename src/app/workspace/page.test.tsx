@@ -3,9 +3,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Home from './page'
 import { getGarageBikeData } from '@/lib/garageBikes.server'
+import { applicationAccountsAvailable } from '@/lib/app-account'
 import { GARAGE_STORAGE_KEY } from '@/lib/garage'
 
 vi.mock('@/lib/account', () => ({ getAccount: vi.fn().mockResolvedValue(null) }))
+vi.mock('@/lib/app-account',()=>({getAppAccount:vi.fn().mockResolvedValue(null),applicationAccountsAvailable:vi.fn().mockReturnValue(true)}))
 vi.mock('@/lib/garageBikes.server', () => ({
   getGarageBikeData: vi.fn(),
 }))
@@ -28,6 +30,7 @@ async function renderHome() {
 
 describe('Guest workspace', () => {
   beforeEach(() => {
+    vi.mocked(applicationAccountsAvailable).mockReturnValue(true)
     window.localStorage.clear()
     vi.mocked(getGarageBikeData).mockResolvedValue({ bikes, universalTreeCount: 18 })
   })
@@ -91,4 +94,12 @@ it('shows saved diagnostic cases without forcing the user into a prior session',
   await renderHome()
   expect(screen.getByRole('link', { name: /continue diagnosis: no start/i })).toHaveAttribute('href', '/diagnose/test-tree')
   expect(screen.getByRole('link', { name: 'Start diagnosing' })).toBeInTheDocument()
+})
+
+it('guest-only workspace offers local garage and backup without a non-working account CTA',async()=>{
+ vi.mocked(applicationAccountsAvailable).mockReturnValue(false)
+ await renderHome()
+ expect(screen.queryByRole('link',{name:'Sign in'})).not.toBeInTheDocument()
+ expect(screen.getByRole('link',{name:/back up or move guest records/i})).toHaveAttribute('href','/guest-transfer')
+ expect(document.getElementById('guest-garage')).toContainElement(screen.getByRole('heading',{name:'Your Garage'}))
 })

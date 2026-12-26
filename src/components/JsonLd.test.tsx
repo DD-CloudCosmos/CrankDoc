@@ -11,6 +11,12 @@ describe('JsonLd', () => {
     expect(script).not.toBeNull()
   })
 
+  it('cannot terminate its script element when future data contains markup',()=>{
+    const data={name:'QA </script><script>synthetic</script>'};
+    const {container}=render(<JsonLd data={data}/>);const script=container.querySelector('script[type="application/ld+json"]');
+    expect(script?.innerHTML).not.toContain('<');expect(JSON.parse(script?.innerHTML??'{}')).toEqual(data);
+  });
+
   it('contains the serialized JSON data', () => {
     const data = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'CrankDoc' }
     const { container } = render(<JsonLd data={data} />)

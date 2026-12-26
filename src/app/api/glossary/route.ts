@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReference } from '@/lib/gcp/reference-repository'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import type { GlossaryTerm } from '@/types/database.types'
@@ -14,12 +15,21 @@ export async function GET(request: Request): Promise<NextResponse<GlossaryApiRes
   const q = searchParams.get('q') || ''
   const category = searchParams.get('category') || ''
   const letter = searchParams.get('letter') || ''
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
-  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '30', 10)))
+  const page = Math.max(1, (parseInt(searchParams.get('page') || '1', 10)||1))
+  const limit = Math.min(100, Math.max(1, (parseInt(searchParams.get('limit') || '30', 10)||30)))
 
   const offset = (page - 1) * limit
 
   try {
+    if(nativeReferenceEnabled()){
+      const {rows,count}=await readReference('glossary_terms',{
+        filters:[...(category?[{column:'category',op:'eq' as const,value:category}]:[]),...(letter?[{column:'term',op:'prefix' as const,value:letter}]:[])],
+        search:q.trim()?{terms:[q.trim().slice(0,120)],columns:['term','definition']}:undefined,
+        order:[{column:'term'}],limit,offset,count:true
+      })
+      const total=count??0
+      return NextResponse.json({terms:rows,total,page,totalPages:Math.ceil(total/limit)})
+    }
     const supabase = createServerClient()
 
     let query = supabase

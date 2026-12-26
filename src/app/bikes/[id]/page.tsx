@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReference, readReferenceOne } from '@/lib/gcp/reference-repository'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -19,12 +20,12 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params
-  const supabase = createServerClient()
-  const { data: motorcycle } = await supabase
+  const supabase = nativeReferenceEnabled()?null:createServerClient()
+  const { data: motorcycle } = supabase ? await supabase
     .from('motorcycles')
     .select('make, model, year_start, year_end, category')
     .eq('id', id)
-    .single()
+    .single() : {data:await readReferenceOne('motorcycles',{filters:[{column:'id',op:'eq',value:id}]})}
 
   if (!motorcycle) {
     return { title: 'Bike Not Found | CrankDoc' }
@@ -45,6 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 async function getMotorcycle(id: string): Promise<Motorcycle | null> {
+  if(nativeReferenceEnabled()) return readReferenceOne("motorcycles",{filters:[{column:"id",op:"eq",value:id}]})
   const supabase = createServerClient()
 
   const { data, error } = await supabase
@@ -62,6 +64,7 @@ async function getMotorcycle(id: string): Promise<Motorcycle | null> {
 }
 
 async function getGenerations(make: string, model: string): Promise<Motorcycle[]> {
+  if(nativeReferenceEnabled())return (await readReference("motorcycles",{filters:[{column:"make",op:"eq",value:make},{column:"model",op:"eq",value:model}],order:[{column:"year_start"}]})).rows
   const supabase = createServerClient()
 
   const { data, error } = await supabase
@@ -80,6 +83,7 @@ async function getGenerations(make: string, model: string): Promise<Motorcycle[]
 }
 
 async function getPrimaryImage(motorcycleId: string): Promise<MotorcycleImage | null> {
+  if(nativeReferenceEnabled())return readReferenceOne("motorcycle_images",{filters:[{column:"motorcycle_id",op:"eq",value:motorcycleId},{column:"is_primary",op:"eq",value:true}]})
   const supabase = createServerClient()
 
   const { data, error } = await supabase
@@ -101,6 +105,7 @@ async function getPrimaryImage(motorcycleId: string): Promise<MotorcycleImage | 
 }
 
 async function getTechnicalDocuments(motorcycleId: string): Promise<TechnicalDocument[]> {
+  if(nativeReferenceEnabled())return (await readReference("technical_documents",{filters:[{column:"motorcycle_id",op:"eq",value:motorcycleId}],order:[{column:"doc_type"}]})).rows
   const supabase = createServerClient()
 
   const { data, error } = await supabase
@@ -118,6 +123,7 @@ async function getTechnicalDocuments(motorcycleId: string): Promise<TechnicalDoc
 }
 
 async function getDiagnosticTrees(motorcycleId: string): Promise<DiagnosticTree[]> {
+  if(nativeReferenceEnabled())return (await readReference("diagnostic_trees",{filters:[{column:"motorcycle_id",op:"eq",value:motorcycleId}],order:[{column:"title"}]})).rows
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('diagnostic_trees')
@@ -133,6 +139,7 @@ async function getDiagnosticTrees(motorcycleId: string): Promise<DiagnosticTree[
 }
 
 async function getServiceIntervals(motorcycleId: string): Promise<ServiceInterval[]> {
+  if(nativeReferenceEnabled())return (await readReference("service_intervals",{filters:[{column:"motorcycle_id",op:"eq",value:motorcycleId}],order:[{column:"interval_miles"}]})).rows
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('service_intervals')
@@ -148,6 +155,10 @@ async function getServiceIntervals(motorcycleId: string): Promise<ServiceInterva
 }
 
 async function getRecalls(make: string, model: string, yearStart: number, yearEnd: number | null): Promise<Recall[]> {
+  if(nativeReferenceEnabled())return (await readReference('recalls',{filters:[
+    {column:'make',op:'ilike-eq',value:make},{column:'model',op:'ilike-eq',value:model},{column:'model_year',op:'gte',value:yearStart},
+    ...(yearEnd?[{column:'model_year',op:'lte' as const,value:yearEnd}]:[])
+  ],order:[{column:'report_received_date',ascending:false}]})).rows
   const supabase = createServerClient()
 
   let query = supabase

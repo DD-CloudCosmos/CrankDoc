@@ -1,0 +1,11 @@
+**
+!Dockerfile.erasure-restore
+!scripts/native-erasure/restore-runtime/package.json
+!scripts/native-erasure/restore-runtime/package-lock.json
+!scripts/native-erasure/config.ts
+!scripts/native-erasure/database.ts
+!scripts/native-erasure/ledger.ts
+!scripts/native-erasure/workflow.ts
+!scripts/native-erasure/image-smoke.mjs
+!scripts/native-erasure/restore-cli.ts
+!scripts/native-erasure/restore.ts
