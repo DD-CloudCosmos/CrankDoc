@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 
 PATHS = {
+    "information": ["Dockerfile.information", "Dockerfile.information.dockerignore", "information-site/server.mjs", "information-site/server.test.mjs", "information-site/site.css", "information-site/workshop-hero.webp", "information-site/icon.svg"],
     "crankdoc": ["Dockerfile.gcp", ".dockerignore", "package.json", "package-lock.json",
                  "next.config.ts", "tsconfig.json", "postcss.config.mjs", "src", "public", "data"],
     "maintenance": ["Dockerfile.maintenance", "Dockerfile.maintenance.dockerignore", "tsconfig.json", "tsconfig.maintenance.json",
@@ -77,7 +78,7 @@ suffix = "stage" if stage else "prod"
 tag = f"europe-west1-docker.pkg.dev/{project}/crankdoc/{kind}:{tree[:12]}-{suffix}"
 dockerfile = "Dockerfile.gcp" if kind == "crankdoc" else f"Dockerfile.{kind}"
 docker_args = ["build", "-f", dockerfile, "-t", tag]
-if kind in ("erasure-receipt", "erasure-worker"):
+if kind in ("erasure-receipt", "erasure-worker", "information"):
     docker_args += ["--platform", "linux/amd64"]
 if kind == "crankdoc":
     if args.public_config is None:

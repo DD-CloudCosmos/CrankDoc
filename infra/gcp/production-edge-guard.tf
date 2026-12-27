@@ -20,6 +20,21 @@ resource "google_compute_security_policy" "production" {
     }
     description = "Require the canonical site host"
   }
+  # In information mode deny every method and route outside the exact public set,
+  # before the request can reach the independent serverless backend.
+  dynamic "rule" {
+    for_each = local.production_information ? [1] : []
+    content {
+      priority = 110
+      action   = "deny(404)"
+      match {
+        expr {
+          expression = "!(request.method == 'GET' || request.method == 'HEAD') || !(request.path == '/' || request.path == '/privacy' || request.path == '/terms' || request.path == '/site.css' || request.path == '/icon.svg' || request.path == '/workshop-hero.webp' || request.path == '/robots.txt' || request.path == '/sitemap.xml' || request.path == '/healthz')"
+        }
+      }
+      description = "Information-only routes and read methods"
+    }
+  }
   # Initial WAF tuning rules use preview, with no claims of enforcement.
   rule {
     priority = 200

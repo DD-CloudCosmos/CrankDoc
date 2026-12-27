@@ -100,7 +100,7 @@ resource "google_compute_backend_service" "production" {
   enable_cdn            = false
   security_policy       = var.production_edge_guard_enabled ? google_compute_security_policy.production[0].id : null
   backend {
-    group = google_compute_region_network_endpoint_group.production[0].id
+    group = local.production_information ? google_compute_region_network_endpoint_group.information[0].id : google_compute_region_network_endpoint_group.production[0].id
   }
   log_config {
     enable = false
