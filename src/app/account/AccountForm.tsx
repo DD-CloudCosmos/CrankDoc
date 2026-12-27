@@ -56,12 +56,13 @@ export function AccountForm({ signedIn = false, emailAddress, resetPassword = fa
   const primary = mode === 'sign-up' ? 'Create account' : mode === 'recovery' ? 'Send recovery link' : mode === 'password' ? 'Save password' : 'Sign in'
   return (
     <section className="rounded-[20px] bg-card p-5 shadow-card sm:p-8">
-      {demo && <p role="note" className="mb-4 rounded-xl bg-caution-background p-3 text-sm text-caution-foreground">Account design preview. No credentials are sent.</p>}
+      {demo && <div role="note" className="mb-4 rounded-xl bg-caution-background p-3 text-sm text-caution-foreground"><p>Design preview only: sign-in does not authenticate. Please do not enter real credentials.</p><a href="/preview/workspace" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">View example workshop →</a></div>}
       <div className="mb-5">
         <p className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground"><LockKeyhole aria-hidden className="h-4 w-4" /> Private workspace</p>
         <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.03em]">{signedIn && !resetPassword && !invalidLink ? 'Your account' : title}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Keep your bikes and diagnostic work private, and open them on your other devices.</p>
       </div>
+      {demo && <div className="mb-4 space-y-2"><Button disabled variant="outline" type="button" className="w-full h-12">Continue with Google (preview)</Button><Button disabled variant="outline" type="button" className="w-full h-12">Continue with Apple (preview)</Button></div>}
       {error && <p id="account-error" role="alert" className="mb-4 rounded-[12px] bg-danger-background p-3 text-[14px] text-danger-foreground">{error}</p>}
       {message && <p role="status" className="mb-4 rounded-[12px] bg-secondary p-3 text-[14px]">{message}</p>}
       {signedIn && !resetPassword && !invalidLink ? (

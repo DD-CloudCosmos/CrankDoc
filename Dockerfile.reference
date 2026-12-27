@@ -1,0 +1,21 @@
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS deps
+WORKDIR /app
+COPY scripts/native-reference/runtime/package.json scripts/native-reference/runtime/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# Google distroless CC, Linux amd64 nonroot manifest, Cosign publisher signature verified.
+# Copy only the pinned Node executable and app dependencies. No shell, Perl,
+# package manager, user-management tools or build layers in the runtime image.
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:c1d567fe26771fdc8e105374fd74518b8c0b0835854e50002155f8bf0c5b3136 AS runtime
+COPY --from=deps /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY --from=deps /app/package.json /app/package-lock.json ./
+COPY --from=deps /app/node_modules ./node_modules
+COPY tsconfig.json tsconfig.reference.json ./
+COPY scripts/native-reference ./scripts/native-reference
+ENV NODE_ENV=production TSX_DISABLE_CACHE=1
+USER 65532:65532
+RUN ["/usr/local/bin/node","-e","const fs=require('node:fs'),os=require('node:os');if(process.version!=='v24.24.0'||process.getuid()!==65532||!require('node:tls').rootCertificates.length)process.exit(1);if(['/bin/sh','/usr/bin/perl','/usr/bin/apt-get','/usr/bin/dpkg','/usr/local/bin/npm','/usr/local/bin/npx','/usr/local/bin/yarn'].some(p=>fs.existsSync(p)))process.exit(1);const tmp=fs.mkdtempSync(os.tmpdir()+'/crankdoc-');fs.rmdirSync(tmp)"]
+RUN ["/usr/local/bin/node","--import","tsx","scripts/native-reference/runtime/smoke.ts"]
+ENTRYPOINT ["/usr/local/bin/node","--import","tsx","scripts/native-reference/cli.ts"]
+CMD ["verify"]

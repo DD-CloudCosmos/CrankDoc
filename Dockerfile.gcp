@@ -1,0 +1,54 @@
+# Native Cloud Run candidate; deployments pin the verified resulting image
+# digest. No runtime credential, DB password, provider secret or .env in layers.
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json next.config.ts tsconfig.json postcss.config.mjs ./
+COPY src ./src
+COPY public ./public
+COPY data ./data
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_FIREBASE_API_KEY
+ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+ARG NEXT_PUBLIC_FIREBASE_APP_ID
+ARG NEXT_PUBLIC_CRANKDOC_ENVIRONMENT
+ENV NEXT_PUBLIC_CRANKDOC_HOSTING=google \
+    NEXT_PUBLIC_CRANKDOC_ENVIRONMENT=$NEXT_PUBLIC_CRANKDOC_ENVIRONMENT \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+    NEXT_PUBLIC_FIREBASE_API_KEY=$NEXT_PUBLIC_FIREBASE_API_KEY \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
+    NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID \
+    CRANKDOC_STANDALONE=true \
+    NEXT_TELEMETRY_DISABLED=1
+RUN test -n "$NEXT_PUBLIC_SITE_URL" && npm run build
+
+# Google distroless CC, Linux amd64 nonroot manifest, Cosign publisher signature verified.
+# Copy only the pinned Node executable and app dependencies. No shell, Perl,
+# package manager, user-management tools or build layers in the runtime image.
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:c1d567fe26771fdc8e105374fd74518b8c0b0835854e50002155f8bf0c5b3136 AS runtime
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_CRANKDOC_ENVIRONMENT
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=8080 NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_CRANKDOC_HOSTING=google \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
+    NEXT_PUBLIC_CRANKDOC_ENVIRONMENT=$NEXT_PUBLIC_CRANKDOC_ENVIRONMENT
+COPY --from=build --chown=65532:65532 /app/.next/standalone ./
+COPY --from=build --chown=65532:65532 /app/.next/static ./.next/static
+COPY --from=build --chown=65532:65532 /app/public ./public
+USER 65532:65532
+RUN ["/usr/local/bin/node","-e","const fs=require('node:fs'),os=require('node:os');if(process.version!=='v24.24.0'||process.getuid()!==65532||!require('node:tls').rootCertificates.length)process.exit(1);if(['/bin/sh','/usr/bin/perl','/usr/bin/apt-get','/usr/bin/dpkg','/usr/local/bin/npm','/usr/local/bin/npx','/usr/local/bin/yarn'].some(p=>fs.existsSync(p)))process.exit(1);const tmp=fs.mkdtempSync(os.tmpdir()+'/crankdoc-');fs.rmdirSync(tmp)"]
+# Exercise the traced image-optimization native module in the actual final OS.
+RUN ["/usr/local/bin/node","-e","require('sharp')({create:{width:1,height:1,channels:3,background:'black'}}).png().toBuffer().then(b=>{if(!b.length)process.exit(1)}).catch(()=>process.exit(1))"]
+EXPOSE 8080
+CMD ["/usr/local/bin/node","server.js"]

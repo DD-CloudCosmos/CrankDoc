@@ -1,0 +1,9 @@
+# Run separately from the web image. Specify a per-project narrow build identity;
+# upload only the exact operator sources and pin the resulting image digest.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build','--file','Dockerfile.maintenance','--tag','${_IMAGE}','.']
+images: ['${_IMAGE}']
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

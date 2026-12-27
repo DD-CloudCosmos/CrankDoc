@@ -94,3 +94,40 @@ it('uses personal session protection only for private paths', async () => {
   expect((await proxy(createRequest('/bikes'))).status).toBe(200)
   expect(updateAccountSession).toHaveBeenCalledTimes(4)
 })
+
+describe('native Firebase private routes',()=>{
+  beforeEach(()=>{
+    vi.clearAllMocks();vi.unstubAllEnvs()
+    vi.stubEnv('NEXT_PUBLIC_CRANKDOC_HOSTING','google')
+    vi.stubEnv('CRANKDOC_GCP_AUTH_ENABLED','true')
+    vi.stubEnv('CRANKDOC_GCP_PROJECT_ID','crankdoc-staging')
+    vi.stubEnv('NEXT_PUBLIC_FIREBASE_PROJECT_ID','crankdoc-staging')
+    vi.stubEnv('CRANKDOC_GCP_SITE_URL','https://staging.example.test')
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL','https://staging.example.test')
+  })
+  it('lets the native server verify the Firebase cookie, not legacy Supabase',async()=>{
+    for(const path of ['/garage','/garage/bikes','/garage/diagnose/123','/workspace','/account','/api/garage/bikes']){
+      const response=await proxy(createRequest(path,{'__Host-crankdoc-gcp-session':'synthetic-cookie'}))
+      expect(response.status).toBe(200)
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
+    expect(updateAccountSession).not.toHaveBeenCalled()
+  })
+  it('guards private paths without a cookie and preserves the requested destination',async()=>{
+    const r=await proxy(createRequest('/garage/bikes?make=Honda'))
+    expect(r.status).toBe(307)
+    const target=new URL(r.headers.get('location')!)
+    expect(target.pathname).toBe('/account')
+    expect(target.searchParams.get('next')).toBe('/garage/bikes?make=Honda')
+    expect(r.headers.get('cache-control')).toBe('private, no-store')
+    expect((await proxy(createRequest('/api/garage/bikes'))).status).toBe(401)
+    expect(updateAccountSession).not.toHaveBeenCalled()
+  })
+  it('does not open a native garage with account services disabled',async()=>{
+    vi.stubEnv('CRANKDOC_GCP_AUTH_ENABLED','false')
+    const r=await proxy(createRequest('/garage',{'__Host-crankdoc-gcp-session':'synthetic-cookie'}))
+    expect(r.status).toBe(307)
+    expect(new URL(r.headers.get('location')!).searchParams.get('error')).toBe('unavailable')
+    expect(updateAccountSession).not.toHaveBeenCalled()
+  })
+})

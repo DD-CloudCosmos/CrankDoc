@@ -43,7 +43,7 @@ export function CoverageSummaryCards({ summary }: CoverageSummaryCardsProps) {
       <StatCard
         label="Storage PDFs"
         value={summary.storagePdfCount !== null ? String(summary.storagePdfCount) : 'N/A'}
-        sublabel={summary.storagePdfCount !== null ? 'in Supabase Storage' : 'not available'}
+        sublabel={summary.storagePdfCount !== null ? 'in private storage' : 'not available'}
       />
       <StatCard
         label="Coverage Score"

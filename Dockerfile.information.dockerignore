@@ -1,0 +1,8 @@
+**
+!Dockerfile.information
+!information-site/
+!information-site/server.mjs
+!information-site/server.test.mjs
+!information-site/site.css
+!information-site/workshop-hero.webp
+!information-site/icon.svg

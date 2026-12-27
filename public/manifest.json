@@ -2,7 +2,7 @@
   "name": "CrankDoc — Motorcycle Diagnostics",
   "short_name": "CrankDoc",
   "description": "Step-by-step motorcycle diagnostic troubleshooting",
-  "start_url": "/workspace",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#F5F5F7",
   "theme_color": "#F5F5F7",
@@ -23,5 +23,7 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/"
 }

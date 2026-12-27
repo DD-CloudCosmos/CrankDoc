@@ -1,8 +1,10 @@
 import type { MetadataRoute } from 'next'
+import { siteOrigin,isIndexable } from '@/lib/siteOrigin'
 import { workshopCards } from '@/lib/workshopCards'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://crankdoc.vercel.app'
+  const baseUrl = siteOrigin()
+  if(!isIndexable())return []
 
   return [
     { url: baseUrl, lastModified: new Date(), changeFrequency: 'weekly', priority: 1 },

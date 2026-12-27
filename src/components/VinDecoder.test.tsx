@@ -14,6 +14,7 @@ describe('VinDecoder', () => {
   it('renders the VIN input field', () => {
     render(<VinDecoder />)
     expect(screen.getByPlaceholderText(/enter 17-character vin/i)).toBeInTheDocument()
+    expect(screen.getByText(/your vin is sent to the us nhtsa/i)).toBeInTheDocument()
   })
 
   it('shows error when VIN is not 17 characters', async () => {
@@ -72,7 +73,7 @@ describe('VinDecoder', () => {
     const user = userEvent.setup()
     render(<VinDecoder />)
     await user.type(screen.getByRole('textbox', { name: 'Vehicle Identification Number' }), 'WB10J1300M6A12345{Enter}')
-    expect(mockFetch).toHaveBeenCalledWith('/api/vin?vin=WB10J1300M6A12345')
+    expect(mockFetch).toHaveBeenCalledWith('/api/vin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vin:'WB10J1300M6A12345'})})
     expect(await screen.findByText('R 1250 GS')).toBeInTheDocument()
   })
 })

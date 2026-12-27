@@ -1,6 +1,8 @@
 'use server'
 
 import { randomUUID } from 'node:crypto'
+import { nativeReferenceEnabled } from '@/lib/gcp/reference-repository'
+import { nativeWorkspace,nativeSaveBike,nativeDeleteBike,nativeCreateJob,nativeLoadJob,nativeSaveJob,nativeDeleteJob,nativeArchiveJob } from '@/lib/gcp/workspace-repository'
 import { accountsAvailable, ACCOUNT_UNAVAILABLE } from '@/lib/accountAvailability'
 import { getAccount, type AccountContext } from '@/lib/account'
 import { newJob, type DiagnosticJob } from '@/lib/diagnosticJob'
@@ -83,6 +85,7 @@ async function bikeValues(account: AccountContext, input: GarageBikeInput) {
 }
 
 export async function getSyncedWorkspace(expectedOwner?: string): Promise<WorkspaceResult> {
+  if(nativeReferenceEnabled())return nativeWorkspace(expectedOwner)
   try {
     const account = await owner(expectedOwner)
     if (!account) return unauthorized()
@@ -95,6 +98,7 @@ export async function getSyncedWorkspace(expectedOwner?: string): Promise<Worksp
   } catch { return unavailable() }
 }
 export async function addGarageBike(input: GarageBikeInput, expectedOwner: string): Promise<Result<GarageBike>> {
+  if(nativeReferenceEnabled())return nativeSaveBike(null,input,expectedOwner)
   try {
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()
     const values = await bikeValues(account,input); if (!values.ok) return values
@@ -104,6 +108,7 @@ export async function addGarageBike(input: GarageBikeInput, expectedOwner: strin
   } catch { return unavailable() }
 }
 export async function updateGarageBike(id: string,input: GarageBikeInput,expectedOwner: string): Promise<Result<GarageBike>> {
+  if(nativeReferenceEnabled())return nativeSaveBike(id,input,expectedOwner)
   try {
     if (!isUuid(id)) return notFound()
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()
@@ -116,6 +121,7 @@ export async function updateGarageBike(id: string,input: GarageBikeInput,expecte
   } catch { return unavailable() }
 }
 export async function deleteGarageBike(id:string,expectedOwner:string): Promise<Result<{id:string}>> {
+  if(nativeReferenceEnabled())return nativeDeleteBike(id,expectedOwner)
   try {
     if (!isUuid(id)) return notFound()
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()
@@ -127,6 +133,7 @@ export async function deleteGarageBike(id:string,expectedOwner:string): Promise<
 }
 
 export async function createSyncedDiagnosticJob(input:CreateSyncedJobInput,expectedOwner:string): Promise<Result<SyncedDiagnosticJob>> {
+  if(nativeReferenceEnabled())return nativeCreateJob(input,expectedOwner)
   try {
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()
     if (!input || !isUuid(input.guideId) || !nullableId(input.garageBikeId) || !nullableId(input.catalogueBikeId) || (input.requestId !== undefined && !isUuid(input.requestId))) return fail('invalid','Choose a valid guide and bike context.')
@@ -169,6 +176,7 @@ export async function createSyncedDiagnosticJob(input:CreateSyncedJobInput,expec
   } catch { return unavailable() }
 }
 export async function loadSyncedDiagnosticJob(id:string,expectedOwner:string): Promise<Result<SyncedDiagnosticJob>> {
+  if(nativeReferenceEnabled())return nativeLoadJob(id,expectedOwner)
   try {
     if (!isUuid(id)) return notFound()
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()
@@ -180,6 +188,7 @@ export async function loadSyncedDiagnosticJob(id:string,expectedOwner:string): P
   } catch { return unavailable() }
 }
 export async function saveSyncedDiagnosticJob(id:string,expectedRevision:number,job:DiagnosticJob,expectedOwner:string): Promise<Result<SyncedDiagnosticJob>> {
+  if(nativeReferenceEnabled())return nativeSaveJob(id,expectedRevision,job,expectedOwner)
   try {
     if (!isUuid(id)) return notFound()
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= 2147483647) return fail('invalid','Invalid saved revision.')
@@ -199,6 +208,7 @@ export async function saveSyncedDiagnosticJob(id:string,expectedRevision:number,
   } catch { return unavailable() }
 }
 export async function deleteSyncedDiagnosticJob(id:string,expectedOwner:string): Promise<Result<{id:string}>> {
+  if(nativeReferenceEnabled())return nativeDeleteJob(id,expectedOwner)
   try {
     if (!isUuid(id)) return notFound()
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()
@@ -210,6 +220,7 @@ export async function deleteSyncedDiagnosticJob(id:string,expectedOwner:string):
 
 /** Owner-scoped archival export for a record whose authoritative guide may have changed. Never use as resumable progress. */
 export async function exportPriorDiagnosticJob(id:string,expectedOwner:string): Promise<Result<DiagnosticArchive>> {
+  if(nativeReferenceEnabled())return nativeArchiveJob(id,expectedOwner)
   try {
     if (!isUuid(id)) return notFound()
     const account = await requiredOwner(expectedOwner); if (!account) return unauthorized()

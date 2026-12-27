@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReference } from '@/lib/gcp/reference-repository'
 import { createServerClient } from '@/lib/supabase/server'
 import type { Motorcycle, MotorcycleImage } from '@/types/database.types'
 import type { GarageBikeOption } from '@/lib/garage'
@@ -15,11 +16,15 @@ export interface GarageBikeData {
  */
 export async function getGarageBikeData(): Promise<GarageBikeData> {
   try {
-    const supabase = createServerClient()
-    const [bikesResult, imagesResult, treesResult] = await Promise.all([
+    const supabase = nativeReferenceEnabled()?null:createServerClient()
+    const [bikesResult, imagesResult, treesResult] = supabase ? await Promise.all([
       supabase.from('motorcycles').select('*').order('make').order('model'),
       supabase.from('motorcycle_images').select('*').eq('is_primary', true),
       supabase.from('diagnostic_trees').select('id, motorcycle_id'),
+    ]) : await Promise.all([
+      readReference('motorcycles',{order:[{column:'make'},{column:'model'}]}).then(r=>({data:r.rows})),
+      readReference('motorcycle_images',{filters:[{column:'is_primary',op:'eq',value:true}]}).then(r=>({data:r.rows})),
+      readReference('diagnostic_trees').then(r=>({data:r.rows})),
     ])
 
     const motorcycles = (bikesResult.data ?? []) as Motorcycle[]

@@ -1,0 +1,16 @@
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS node
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:c1d567fe26771fdc8e105374fd74518b8c0b0835854e50002155f8bf0c5b3136 AS tested
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY --chown=65532:65532 information-site/ ./information-site/
+USER 65532:65532
+RUN ["/usr/local/bin/node","--test","information-site/server.test.mjs"]
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:c1d567fe26771fdc8e105374fd74518b8c0b0835854e50002155f8bf0c5b3136
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY --from=tested --chown=65532:65532 /app/information-site/server.mjs /app/information-site/site.css /app/information-site/workshop-hero.webp /app/information-site/icon.svg ./information-site/
+USER 65532:65532
+ENV NODE_ENV=production PORT=8080
+RUN ["/usr/local/bin/node","-e","const fs=require('node:fs'); if(process.version!=='v24.24.0'||process.getuid()!==65532||fs.existsSync('/bin/sh')||fs.existsSync('/usr/local/bin/npm'))process.exit(1)"]
+EXPOSE 8080
+CMD ["/usr/local/bin/node","information-site/server.mjs"]

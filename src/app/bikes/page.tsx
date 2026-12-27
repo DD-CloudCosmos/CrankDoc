@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReference } from '@/lib/gcp/reference-repository'
 import { searchFilter, searchTokens } from '@/lib/searchTerms'
 import { Suspense } from 'react'
 import Link from 'next/link'
@@ -22,12 +23,12 @@ async function getPrimaryImages(
   const imageMap = new Map<string, Pick<MotorcycleImage, 'image_url' | 'alt_text'>>()
   if (motorcycleIds.length === 0) return imageMap
 
-  const supabase = createServerClient()
-  const result = await supabase
+  const supabase = nativeReferenceEnabled()?null:createServerClient()
+  const result = supabase ? await supabase
     .from('motorcycle_images')
     .select('*')
     .in('motorcycle_id', motorcycleIds)
-    .eq('is_primary', true)
+    .eq('is_primary', true) : {data:(await readReference('motorcycle_images',{filters:[{column:'motorcycle_id',op:'in',value:motorcycleIds},{column:'is_primary',op:'eq',value:true}]})).rows}
 
   const images = result.data as MotorcycleImage[] | null
   if (images) {
@@ -49,13 +50,23 @@ async function getMotorcycles(
   sort?: string,
   sortDir?: 'asc' | 'desc'
 ): Promise<MotorcycleWithImage[]> {
-  const supabase = createServerClient()
-
   // Determine sort column — only allow known columns
   const validSortColumns = ['make', 'year_start', 'displacement_cc', 'horsepower', 'dry_weight_kg']
   const sortColumn = sort && validSortColumns.includes(sort) ? sort : 'make'
   const ascending = sortDir === 'desc' ? false : true
 
+  if(nativeReferenceEnabled()) {
+    const terms=search?searchTokens(search):[]
+    if(search&&!terms.length)return []
+    const {rows}=await readReference('motorcycles',{
+      filters:[...(category?[{column:'category',op:'eq' as const,value:category}]:[]),...(make?[{column:'make',op:'eq' as const,value:make}]:[])],
+      search:terms.length?{terms,columns:['make','model','generation']}:undefined,
+      order:[{column:sortColumn,ascending},...(sortColumn==='make'?[{column:'model',ascending:true}]:[])]
+    })
+    const images=await getPrimaryImages(rows.map(row=>row.id))
+    return rows.map(row=>({...row,primaryImage:images.get(row.id)??null}))
+  }
+  const supabase = createServerClient()
   let query = supabase
     .from('motorcycles')
     .select('*')
@@ -103,6 +114,7 @@ async function getMotorcycles(
 }
 
 async function getAvailableMakes(): Promise<string[]> {
+  if(nativeReferenceEnabled())return [...new Set((await readReference("motorcycles",{order:[{column:"make"}]})).rows.map(row=>row.make))]
   const supabase = createServerClient()
 
   const { data, error } = await supabase

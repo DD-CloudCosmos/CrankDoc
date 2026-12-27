@@ -1,3 +1,4 @@
+import { nativeReferenceEnabled, readReference, readReferenceOne } from '@/lib/gcp/reference-repository'
 import { createServerClient } from '@/lib/supabase/server'
 import { DiagnoseStepIndicator } from '@/components/DiagnoseStepIndicator'
 import { DiagnoseBikeSelector } from '@/components/DiagnoseBikeSelector'
@@ -11,6 +12,7 @@ interface PageProps {
 }
 
 async function getAllMotorcycles(): Promise<Motorcycle[]> {
+  if(nativeReferenceEnabled()) return (await readReference("motorcycles",{order:[{column:"make"},{column:"model"}]})).rows
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('motorcycles')
@@ -26,6 +28,12 @@ async function getAllMotorcycles(): Promise<Motorcycle[]> {
 }
 
 async function getTreeCounts(): Promise<Record<string, number>> {
+  if(nativeReferenceEnabled()) {
+    const {rows}=await readReference("diagnostic_trees")
+    const counts:Record<string,number>={}
+    for(const tree of rows)if(tree.motorcycle_id)counts[tree.motorcycle_id]=(counts[tree.motorcycle_id]||0)+1
+    return counts
+  }
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('diagnostic_trees')
@@ -46,6 +54,7 @@ async function getTreeCounts(): Promise<Record<string, number>> {
 }
 
 async function getMotorcycle(id: string): Promise<Motorcycle | null> {
+  if(nativeReferenceEnabled()) return readReferenceOne("motorcycles",{filters:[{column:"id",op:"eq",value:id}]})
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('motorcycles')
@@ -61,6 +70,7 @@ async function getMotorcycle(id: string): Promise<Motorcycle | null> {
 }
 
 async function getTreesForBike(bikeId: string): Promise<DiagnosticTree[]> {
+  if(nativeReferenceEnabled())return (await readReference("diagnostic_trees",{filters:[{column:"motorcycle_id",op:"eq",value:bikeId}],order:[{column:"category"},{column:"title"}]})).rows
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('diagnostic_trees')
@@ -78,6 +88,7 @@ async function getTreesForBike(bikeId: string): Promise<DiagnosticTree[]> {
 }
 
 async function getUniversalTrees(): Promise<DiagnosticTree[]> {
+  if(nativeReferenceEnabled())return (await readReference("diagnostic_trees",{filters:[{column:"motorcycle_id",op:"is-null"}],order:[{column:"category"},{column:"title"}]})).rows
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('diagnostic_trees')

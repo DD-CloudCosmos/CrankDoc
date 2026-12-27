@@ -10,6 +10,7 @@ function normalizedOrigin(value: string | undefined): string | null {
   } catch { return null }
 }
 export function accountOrigin(): string | null {
+  if (process.env.NEXT_PUBLIC_CRANKDOC_HOSTING === 'google') return null
   if (process.env.CRANKDOC_ACCOUNTS_ENABLED !== 'true' || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null
   const actual = normalizedOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL)
   const approved = normalizedOrigin(process.env.CRANKDOC_ACCOUNT_BACKEND_URL)

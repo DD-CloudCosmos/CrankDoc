@@ -1,0 +1,26 @@
+# Source-only staging candidate. Build Linux/amd64 with BuildKit; do not
+# deploy or invoke without separate approval and exact reviewed staging IAM.
+FROM --platform=linux/amd64 docker.io/library/node:24.24.0-trixie-slim@sha256:b44e0a7ec392495ac86efbc9de372f1924e45c4921257ff8692af039930cd2bb AS deps
+WORKDIR /app
+COPY scripts/native-erasure/restore-runtime/package.json scripts/native-erasure/restore-runtime/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# Pinned official non-debug distroless C/C++ runtime, same Debian 13 ABI.
+# Only the locked Node executable and dependencies cross into the final image.
+FROM --platform=linux/amd64 gcr.io/distroless/cc-debian13:nonroot@sha256:c1d567fe26771fdc8e105374fd74518b8c0b0835854e50002155f8bf0c5b3136 AS runtime
+WORKDIR /app
+COPY --from=deps /usr/local/bin/node /usr/local/bin/node
+COPY --from=deps /app/package.json /app/package-lock.json ./
+COPY --from=deps /app/node_modules ./node_modules
+COPY scripts/native-erasure/config.ts ./scripts/native-erasure/config.ts
+COPY scripts/native-erasure/database.ts ./scripts/native-erasure/database.ts
+COPY scripts/native-erasure/ledger.ts ./scripts/native-erasure/ledger.ts
+COPY scripts/native-erasure/workflow.ts ./scripts/native-erasure/workflow.ts
+COPY scripts/native-erasure/image-smoke.mjs ./scripts/native-erasure/image-smoke.mjs
+COPY scripts/native-erasure/restore-cli.ts ./scripts/native-erasure/restore-cli.ts
+COPY scripts/native-erasure/restore.ts ./scripts/native-erasure/restore.ts
+ENV NODE_ENV=production TSX_DISABLE_CACHE=1
+USER 65532:65532
+RUN --network=none ["/usr/local/bin/node", "scripts/native-erasure/image-smoke.mjs", "restore"]
+ENTRYPOINT ["/usr/local/bin/node", "--import", "tsx", "scripts/native-erasure/restore-cli.ts"]
+CMD []
