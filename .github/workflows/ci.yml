@@ -50,7 +50,7 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm ci
-      - run: node --test scripts/cloud-migration/*.test.mjs
+      - run: node --test scripts/cloud-migration/*.test.mjs information-site/server.test.mjs
       - run: node scripts/cloud-migration/test-native-access.mjs
       - run: npx tsc --noEmit -p tsconfig.maintenance.json
       - run: npx tsc --noEmit -p tsconfig.reference.json
