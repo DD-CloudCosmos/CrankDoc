@@ -5,6 +5,11 @@ variable "production_certificate_preparation_enabled" {
   type    = bool
   default = false
 }
+variable "production_www_redirect_enabled" {
+  description = "Prepare a second TLS hostname and redirect www to the canonical production origin."
+  type        = bool
+  default     = false
+}
 variable "production_frontend_enabled" {
   type    = bool
   default = false
@@ -22,6 +27,7 @@ variable "production_edge_guard_enabled" {
 locals {
   production_certificate = var.environment == "production" && var.production_certificate_preparation_enabled
   production_frontend    = local.production_certificate && var.production_frontend_enabled
+  production_www         = local.production_frontend && var.production_www_redirect_enabled
 }
 resource "google_project_service" "certificate_manager" {
   count              = local.production_certificate ? 1 : 0
@@ -67,6 +73,38 @@ resource "google_certificate_manager_certificate_map_entry" "production" {
   hostname     = local.host
   certificates = [google_certificate_manager_certificate.production[0].id]
 }
+# Separate www certificate, preserving the original canonical certificate and DNS authorization.
+resource "google_certificate_manager_dns_authorization" "production_www" {
+  count      = local.production_www ? 1 : 0
+  project    = var.project_id
+  name       = "crankdoc-production-www-dns"
+  location   = "global"
+  domain     = "www.${local.host}"
+  type       = "PER_PROJECT_RECORD"
+  depends_on = [google_project_service.certificate_manager]
+}
+resource "google_certificate_manager_certificate" "production_www" {
+  count    = local.production_www ? 1 : 0
+  project  = var.project_id
+  name     = "crankdoc-production-www"
+  location = "global"
+  managed {
+    domains            = ["www.${local.host}"]
+    dns_authorizations = [google_certificate_manager_dns_authorization.production_www[0].id]
+  }
+}
+resource "google_certificate_manager_certificate_map_entry" "production_www" {
+  count        = local.production_www ? 1 : 0
+  project      = var.project_id
+  name         = "crankdoc-production-www"
+  map          = google_certificate_manager_certificate_map.production[0].name
+  hostname     = "www.${local.host}"
+  certificates = [google_certificate_manager_certificate.production_www[0].id]
+}
+output "production_www_certificate_dns_record" {
+  description = "Separate www DNS authorization only, no traffic switch."
+  value       = local.production_www ? google_certificate_manager_dns_authorization.production_www[0].dns_resource_record : []
+}
 resource "google_compute_global_address" "production" {
   count        = local.production_frontend ? 1 : 0
   project      = var.project_id
@@ -111,6 +149,24 @@ resource "google_compute_url_map" "production_https" {
   project         = var.project_id
   name            = "crankdoc-production-https"
   default_service = google_compute_backend_service.production[0].id
+  dynamic "host_rule" {
+    for_each = local.production_www ? [1] : []
+    content {
+      hosts        = ["www.${local.host}"]
+      path_matcher = "canonical-www-redirect"
+    }
+  }
+  dynamic "path_matcher" {
+    for_each = local.production_www ? [1] : []
+    content {
+      name = "canonical-www-redirect"
+      default_url_redirect {
+        host_redirect          = local.host
+        redirect_response_code = "MOVED_PERMANENTLY_DEFAULT"
+        strip_query            = true
+      }
+    }
+  }
 }
 resource "google_compute_ssl_policy" "production" {
   count           = local.production_frontend ? 1 : 0
