@@ -29,7 +29,7 @@ resource "google_compute_security_policy" "production" {
       action   = "deny(404)"
       match {
         expr {
-          expression = "!(request.method == 'GET' || request.method == 'HEAD') || !(request.path == '/' || request.path == '/privacy' || request.path == '/terms' || request.path == '/site.css' || request.path == '/icon.svg' || request.path == '/workshop-hero.webp' || request.path == '/robots.txt' || request.path == '/sitemap.xml' || request.path == '/healthz')"
+          expression = "!(request.method == 'GET' || request.method == 'HEAD') || !request.path.matches('^(/|/privacy|/terms|/site[.]css|/icon[.]svg|/workshop-hero[.]webp|/robots[.]txt|/sitemap[.]xml|/healthz)$')"
         }
       }
       description = "Information-only routes and read methods"
